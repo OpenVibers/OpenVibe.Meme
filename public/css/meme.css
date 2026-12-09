@@ -262,4 +262,4 @@ fieldset.mm-templates, fieldset.mm-words, fieldset.mm-editor-tools { min-inline-
 }
 .mm-pics-source { max-width:100%; height:auto; display:block; margin-bottom:20px; }
 /* Design rule 201: the intro is one line on a computer, at most two on a phone. */
-@media (max-width: 640px) { .mm-lede { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }
+/* Intros are never clamped on a phone: they wrap (design rule never-hide-content; UI notes #274, #153, 12-09). */
