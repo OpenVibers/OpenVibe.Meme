@@ -203,6 +203,8 @@ html.ov-motion .mm-demo-bars i { animation: mm-bar .9s cubic-bezier(.2,.7,.2,1) 
 @media (max-width: 760px) {
     .mm-browse-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .mm-browse-filters .mm-field:first-child { grid-column: 1 / -1; }
+    /* Order is the fourth field, alone on its row: it takes the row, so "Recently added" reads in full (UI note #87). */
+    .mm-browse-filters label.mm-field:nth-of-type(4) { grid-column: 1 / -1; }
     .mm-browse-filters > .mm-btn { grid-column: 1 / -1; min-height: 48px; }
     .mm-make-grid { gap: 14px; }
     .mm-make-grid > .mm-form { padding: 14px; }
