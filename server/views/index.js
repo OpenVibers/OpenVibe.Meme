@@ -26,6 +26,9 @@ const sc = require('openvibe-shared/showcase');
  * knew 2018). A year alone is stored as 1 January at midnight UTC and a month as its 1st (classics/seed.js toIsoDate,
  * yearFrom), so those show as "2018" and "2018-06"; anything else as its day.
  */
+/** A summary that only repeats the title is not shown (12-16, UI note #1487). */
+const sameTitle = (a, b) => { const w = (v) => String(v == null ? '' : v).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return !!w(a) && w(a) === w(b); };
+
 function knownDate(iso) {
     const s = String(iso || '');
     const m = /^(\d{4})-(\d{2})-(\d{2})T00:00:00(?:\.000)?Z$/.exec(s);
@@ -184,7 +187,7 @@ function entry({ e, citations = [], signedIn = false, staff = false, reported = 
 <header class="mm-entry-h">
 <div class="mm-kicker-row"><p class="mm-kicker">${kindLabel(e.kind)} · ${statusBadge(e.status)}${staff ? ' · <span class="mm-staff">staff view</span>' : ''}</p>${share && share.url ? shareButton(e, share) : ''}</div>
 <h1>${esc(e.title)}</h1>
-${e.summary ? `<p class="mm-summary">${esc(e.summary)}</p>` : ''}
+${e.summary && !sameTitle(e.summary, e.title) ? `<p class="mm-summary">${esc(e.summary)}</p>` : ''}
 <dl class="mm-facts">
 <div><dt>First seen</dt><dd><time datetime="${esc(knownDate(e.first_seen_at))}">${esc(knownDate(e.first_seen_at))}</time></dd></div>
 <div><dt>Last seen</dt><dd><time datetime="${esc(knownDate(e.last_seen_at))}">${esc(knownDate(e.last_seen_at))}</time></dd></div>
