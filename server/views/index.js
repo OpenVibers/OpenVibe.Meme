@@ -42,8 +42,8 @@ const SOURCE_LABEL = { chat_message: 'Chat', vod: 'VOD', clip: 'Clip', rundown_s
 const statusBadge = (s) => `<span class="mm-status mm-status-${esc(s)}">${esc(STATUS_LABEL[s] || s)}</span>`;
 
 /** The entry's Share button, built by the shared kit (openvibe-shared 4.114.0 kit.share): the same quiet button with
- *  the same share icon on every OpenVibe site. It sits right under the title's meta line, beside it when there is
- *  room, so on a phone it never stands alone on a line of its own. */
+ *  the same share icon on every OpenVibe site. It ends the kicker row (kind · status), the same place on every entry
+ *  and never alone on a line (12-16, UI note #1405: after the summary, its place followed the sentence's length). */
 const shareButton = (e, share) => kit.share({ title: e.title, url: share.url, text: e.summary || '', image: share.image || null });
 const kindLabel = (k) => esc(KIND_LABEL[k] || k);
 
@@ -182,9 +182,9 @@ function entry({ e, citations = [], signedIn = false, staff = false, reported = 
     return `<div class="mm-wrap" id="mm-entry" data-entry="${esc(e.slug)}">
 <article class="mm-entry">
 <header class="mm-entry-h">
-<p class="mm-kicker">${kindLabel(e.kind)} · ${statusBadge(e.status)}${staff ? ' · <span class="mm-staff">staff view</span>' : ''}</p>
+<div class="mm-kicker-row"><p class="mm-kicker">${kindLabel(e.kind)} · ${statusBadge(e.status)}${staff ? ' · <span class="mm-staff">staff view</span>' : ''}</p>${share && share.url ? shareButton(e, share) : ''}</div>
 <h1>${esc(e.title)}</h1>
-${e.summary ? `<p class="mm-summary">${esc(e.summary)}${share && share.url ? ' ' + shareButton(e, share) : ''}</p>` : (share && share.url ? shareButton(e, share) : '')}
+${e.summary ? `<p class="mm-summary">${esc(e.summary)}</p>` : ''}
 <dl class="mm-facts">
 <div><dt>First seen</dt><dd><time datetime="${esc(knownDate(e.first_seen_at))}">${esc(knownDate(e.first_seen_at))}</time></dd></div>
 <div><dt>Last seen</dt><dd><time datetime="${esc(knownDate(e.last_seen_at))}">${esc(knownDate(e.last_seen_at))}</time></dd></div>
