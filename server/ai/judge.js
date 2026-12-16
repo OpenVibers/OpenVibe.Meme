@@ -81,12 +81,17 @@ function readExamples(value) {
  * repaired word by word; a field that still names looks after the repair is kept but marked, and an entry with such
  * a field is never published.
  */
+const wordsOf = (v) => String(v == null ? '' : v).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/** Whether two texts are the same words, punctuation and case aside. */
+function sameWords(a, b) { const x = wordsOf(a); return !!x && x === wordsOf(b); }
+
 function cleanFields({ title, summary, origin, spread, examples }) {
     const t = String(title == null ? '' : title).replace(/\s+/g, ' ').trim();
     const looksTitle = hasLooks(t);
     const fields = {
         title: looksTitle ? '' : maxLen(t, 160),
-        summary: maxLen(noLooks(summary), 600),
+        // A summary that only repeats the title says nothing (12-16, UI note #1487: CSI: Miami's summary was "CSI: Miami").
+        summary: sameWords(summary, t) ? '' : maxLen(noLooks(summary), 600),
         origin: maxLen(noLooks(origin), 600),
         spread: maxLen(noLooks(spread), 600),
         examples: (examples || []).map((e) => maxLen(noLooks(e), 200)).filter(Boolean),
@@ -180,4 +185,4 @@ function createJudge({ config, ai, context, log = console }) {
     return { judge, cleanFields, readScore, readExamples, enabled: Boolean(ai && ai.enabled), JUDGE_SCHEMA, JUDGE_SYSTEM };
 }
 
-module.exports = { createJudge, cleanFields, readScore, readExamples, JUDGE_SCHEMA, JUDGE_SYSTEM };
+module.exports = { sameWords, createJudge, cleanFields, readScore, readExamples, JUDGE_SCHEMA, JUDGE_SYSTEM };
