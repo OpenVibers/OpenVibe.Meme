@@ -21,6 +21,19 @@ const { esc, time } = require('../render/html');
 const kit = require('openvibe-shared/kit');
 const sc = require('openvibe-shared/showcase');
 
+/**
+ * A date at the precision it is known (12-16, UI note #1316: Among Us read "First seen 2018-01-01" where the record only
+ * knew 2018). A year alone is stored as 1 January at midnight UTC and a month as its 1st (classics/seed.js toIsoDate,
+ * yearFrom), so those show as "2018" and "2018-06"; anything else as its day.
+ */
+function knownDate(iso) {
+    const s = String(iso || '');
+    const m = /^(\d{4})-(\d{2})-(\d{2})T00:00:00(?:\.000)?Z$/.exec(s);
+    if (m && m[2] === '01' && m[3] === '01') return m[1];
+    if (m && m[3] === '01') return `${m[1]}-${m[2]}`;
+    return s.slice(0, 10);
+}
+
 const STATUS_LABEL = { rising: 'Rising', peaked: 'Peaked', classic: 'Classic', dead: 'Dead' };
 // classic: an internet meme from the encyclopedia (Wikidata), whose status is Classic too; its own word avoids "classic · Classic".
 const KIND_LABEL = { joke: 'Joke', catchphrase: 'Catchphrase', bit: 'Bit', meme: 'Meme', saga: 'Saga', classic: 'Internet meme' };
@@ -173,8 +186,8 @@ function entry({ e, citations = [], signedIn = false, staff = false, reported = 
 <h1>${esc(e.title)}</h1>
 ${e.summary ? `<p class="mm-summary">${esc(e.summary)}${share && share.url ? ' ' + shareButton(e, share) : ''}</p>` : (share && share.url ? shareButton(e, share) : '')}
 <dl class="mm-facts">
-<div><dt>First seen</dt><dd><time datetime="${esc(e.first_seen_at)}">${esc(String(e.first_seen_at || '').slice(0, 10))}</time></dd></div>
-<div><dt>Last seen</dt><dd><time datetime="${esc(e.last_seen_at)}">${esc(String(e.last_seen_at || '').slice(0, 10))}</time></dd></div>
+<div><dt>First seen</dt><dd><time datetime="${esc(knownDate(e.first_seen_at))}">${esc(knownDate(e.first_seen_at))}</time></dd></div>
+<div><dt>Last seen</dt><dd><time datetime="${esc(knownDate(e.last_seen_at))}">${esc(knownDate(e.last_seen_at))}</time></dd></div>
 <div><dt>Uses cited</dt><dd>${citations.length}</dd></div>
 <div><dt>Revision</dt><dd>${Number(e.revision) || 1}</dd></div>
 </dl>
@@ -380,4 +393,4 @@ function notFound() {
     return `<div class="mm-wrap mm-page-pad mm-narrow"><div class="mm-empty" id="mm-not-found"><p class="mm-kicker">404</p><h1>This meme is not here</h1><p>It may have been hidden, its origin source may be gone, or the address was never an entry.</p><a class="mm-btn" href="/">Back to the memes</a></div></div>`;
 }
 
-module.exports = { home, entry, week, browse, make, caption, signIn, developers, notFound, statusBadge, kindLabel, citation, clock, STATUS_LABEL, KIND_LABEL, SOURCE_LABEL };
+module.exports = { knownDate, home, entry, week, browse, make, caption, signIn, developers, notFound, statusBadge, kindLabel, citation, clock, STATUS_LABEL, KIND_LABEL, SOURCE_LABEL };

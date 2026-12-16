@@ -127,7 +127,7 @@ function createPageRoutes(ctx) {
             description,
             siteUrl: base(),
         }), { '@context': 'https://schema.org', '@type': 'CreativeWork', name: e.title, description,
-            url: `${base()}/m/${e.slug}`, dateCreated: e.first_seen_at || undefined,
+            url: `${base()}/m/${e.slug}`, dateCreated: e.first_seen_at ? views.knownDate(e.first_seen_at) : undefined,
             keywords: Array.isArray(e.labels) ? e.labels.join(', ') : undefined }];
         return page(req, res, {
             index: e.visibility === 'public',
