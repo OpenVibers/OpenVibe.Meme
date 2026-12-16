@@ -110,6 +110,9 @@ function jsonLd(html) {
             assert.strictEqual(share.length, 1, 'one Share button: ' + share.join(' | '));
             assert.ok(share[0].includes('data-url="https://openvibe.meme/m/cat-typing"'), share[0]);
             assert.ok(share[0].includes('data-image="/shared/social/meme.jpg'), share[0]);
+            // It ends the kicker row, never inside the summary (UI note #1405: its place followed the sentence's length).
+            assert.match(r.text, /<div class="mm-kicker-row"><p class="mm-kicker">[\s\S]*?<\/p><button[^>]*data-ov-share-sheet/);
+            assert.doesNotMatch(r.text, /<p class="mm-summary">[^<]*<button/);
         });
 
         await check('one entry page describes itself for search and share cards', async () => {
