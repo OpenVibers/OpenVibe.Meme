@@ -274,3 +274,6 @@ fieldset.mm-templates, fieldset.mm-words, fieldset.mm-editor-tools { min-inline-
 
 /* Task 77 (12-16): the correction disclosure is a 44 px touch target (#813). */
 .mm-report summary { display: flex; align-items: center; min-height: 44px; }
+
+/* Task 98 (12-16): Meme home hero links show focus (#2092, #2221). */
+.sc-room-chips a:focus-visible { outline: 2px solid var(--room-accent, var(--accent, #3b82f6)); outline-offset: 2px; }
