@@ -136,14 +136,18 @@ function createDiscoveryRoutes(ctx) {
             };
         });
     }
+    const feedUpdatedOf = (items) => items.reduce((max, it) => { const d = it.updated || it.published; const t = d ? Date.parse(d) : NaN; return Number.isFinite(t) && (!max || t > Date.parse(max)) ? new Date(t).toISOString() : max; }, null) || '1970-01-01T00:00:00.000Z';
     const sendFeed = async (req, res, format) => {
+        const items = await feedItems();
         const xml = seo.feedXml({
             title: 'OpenVibe.Meme: newest public memes',
             link: abs('/browse?scope=internet'),
             description: 'The open meme encyclopedia: the newest public internet memes, with their origins and uses.',
             language: 'en',
             selfUrl: abs(format === 'rss' ? '/feed.xml' : '/feed.atom'),
-            items: await feedItems(),
+            publisher: { name: SITE_NAME, url: abs('/') },
+            updated: feedUpdatedOf(items),
+            items,
         }, { format });
         const etag = `"${crypto.createHash('sha256').update(xml).digest('hex').slice(0, 32)}"`;
         res.type(format === 'rss' ? 'application/rss+xml' : 'application/atom+xml').set('Cache-Control', 'public, max-age=300').set('ETag', etag);
