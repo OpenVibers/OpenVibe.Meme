@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const appIcon = require('openvibe-shared/app-icon');
 const shell = require('openvibe-shared/shell');
+const seo = require('openvibe-shared/seo');
 const rooms = require('openvibe-shared/rooms');
 const ovServe = require('openvibe-shared/serve');
 const cache = require('openvibe-shared/cache-policy');
@@ -85,6 +86,7 @@ function renderPage(o) {
         footer,
         head: `<meta name="referrer" content="strict-origin-when-cross-origin">
 ${appIcon.headTags({ site: 'meme' })}
+${seo.feedLinkTags({ rss: '/feed.xml', atom: '/feed.atom', title: 'OpenVibe.Meme — newest public memes' })}
 <link rel="stylesheet" href="${ovServe.url('kit.css')}">
 <link rel="stylesheet" href="${ovServe.url('room.css')}">
 <link rel="stylesheet" href="${ovServe.url('showcase.css')}">

@@ -1,0 +1,79 @@
+'use strict';
+// RSS/Atom feeds for the newest public entries (seo.feedXml), ETag and 304, head links, llms Feeds line.
+const assert = require('assert');
+const { boot, check, done } = require('./helpers/boot');
+
+const assertAtomRfc4287 = (xml, name, url) => {
+    assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<feed xmlns="http:\/\/www\.w3\.org\/2005\/Atom"/, 'Atom root');
+    assert.ok(xml.includes(`<author><name>${name}</name><uri>${url}</uri></author>`), 'feed-level author');
+    assert.match(xml, /<updated>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z<\/updated>/, 'feed updated');
+    const entries = xml.match(/<entry>[\s\S]*?<\/entry>/g) || [];
+    assert.ok(entries.length > 0, 'Atom entries');
+    for (const e of entries) {
+        assert.match(e, /<id>[^<]+<\/id>/, 'entry id');
+        assert.match(e, /<title>[^<]+<\/title>/, 'entry title');
+        assert.match(e, /<link href="https?:\/\/[^"]+"\/>/, 'entry link');
+        assert.match(e, /<updated>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z<\/updated>/, 'entry updated');
+    }
+};
+
+(async () => {
+    const t = await boot();
+    const now = new Date().toISOString();
+    const mk = (slug, title, visibility, scope = 'internet') => t.ctx.entries.createCandidate({
+        slug, title, kind: 'meme', scope, summary: `${title} summary`, status: 'rising',
+        first_seen_at: visibility === 'public' ? (slug === 'public-two' ? '2020-06-01T00:00:00Z' : now) : '2020-01-01T00:00:00Z', last_seen_at: now, visibility,
+        citations: [{ role: 'origin', source_service: 'web', source_type: 'wikipedia', source_id: `feed-${slug}`, quote_text: `origin ${slug}`, url: 'https://en.wikipedia.org/wiki/Internet_meme', observed_at: now }],
+    });
+    await mk('public-one', 'Public One', 'public');
+    await mk('public-two', 'Public Two', 'public');
+    await mk('hidden-one', 'Hidden One', 'hidden');
+    await mk('unlisted-one', 'Unlisted One', 'unlisted');
+    await mk('openvibe-one', 'OpenVibe Catchphrase', 'public', 'openvibe');
+    try {
+        await check('feed.xml: RSS of public entries only, newest first, public cache and ETag', async () => {
+            const r = await t.get('/feed.xml');
+            assert.strictEqual(r.status, 200, r.text);
+            assert.match(r.headers.get('content-type'), /^application\/rss\+xml/);
+            assert.strictEqual(r.headers.get('cache-control'), 'public, max-age=300');
+            assert.ok(r.headers.get('etag'), 'ETag');
+            assert.ok(r.text.includes('<rss version="2.0"'));
+            assert.ok(r.text.includes('Public One') && r.text.includes('Public Two'));
+            assert.ok(r.text.includes('https://openvibe.meme/m/public-one'));
+            assert.ok(r.text.indexOf('Public One') < r.text.indexOf('Public Two'), 'newest first');
+            for (const gone of ['Hidden One', 'Unlisted One', 'OpenVibe Catchphrase', 'hidden-one', 'unlisted-one', 'openvibe-one']) assert.ok(!r.text.includes(gone), `${gone} stays out of the feed`);
+        });
+        await check('feed.atom: Atom self link and ETag 304', async () => {
+            const r = await t.get('/feed.atom');
+            assert.strictEqual(r.status, 200, r.text);
+            assert.match(r.headers.get('content-type'), /^application\/atom\+xml/);
+            assert.ok(r.text.includes('<feed xmlns="http://www.w3.org/2005/Atom"'));
+            assert.ok(r.text.includes('href="https://openvibe.meme/feed.atom"'));
+            assert.ok(r.text.includes('Public One') && !r.text.includes('Hidden One'));
+            const etag = r.headers.get('etag');
+            const cached = await t.get('/feed.atom', { headers: { 'If-None-Match': etag } });
+            assert.strictEqual(cached.status, 304);
+            assert.strictEqual(cached.text, '');
+            const stale = await t.get('/feed.atom', { headers: { 'If-None-Match': '"stale"' } });
+            assert.strictEqual(stale.status, 200);
+        });
+        await check('head links (feedLinkTags) and llms.txt Feeds line', async () => {
+            const home = await t.get('/');
+            assert.strictEqual(home.status, 200);
+            assert.ok(home.text.includes('type="application/rss+xml"') && home.text.includes('href="/feed.xml"'));
+            assert.ok(home.text.includes('type="application/atom+xml"') && home.text.includes('href="/feed.atom"'));
+            const llms = await t.get('/llms.txt');
+            assert.ok(llms.text.includes('https://openvibe.meme/feed.xml'));
+            assert.ok(llms.text.includes('https://openvibe.meme/feed.atom'));
+            assert.ok(/Feeds/.test(llms.text));
+        });
+        await check('Atom output is valid RFC 4287 with a feed-level author and entry updates', async () => {
+            const r = await t.get('/feed.atom');
+            assert.strictEqual(r.status, 200, r.text);
+            assertAtomRfc4287(r.text, 'OpenVibe.Meme', 'https://openvibe.meme/');
+            const again = await t.get('/feed.atom');
+            assert.strictEqual(r.text, again.text, 'Atom is stable between calls');
+        });
+    } finally { await t.close(); }
+    done();
+})();

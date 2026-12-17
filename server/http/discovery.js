@@ -5,6 +5,7 @@
  * search engines and AI crawlers; sign-in, the API, the internal route and a hidden entry are not. A sitemap also
  * lists every public entry page (/m/<slug>).
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const seo = require('openvibe-shared/seo');
@@ -76,6 +77,7 @@ function createDiscoveryRoutes(ctx) {
                 ] },
                 { title: 'Machine-readable', links: [
                     { title: 'Public entries (JSON)', url: abs('/api/v1/entries') },
+                    { title: 'Feeds', url: abs('/feed.xml'), note: `RSS and Atom (${abs('/feed.atom')}) for newest public memes` },
                     { title: 'Release metadata (JSON)', url: abs('/release.json') },
                 ] },
             ],
@@ -117,6 +119,44 @@ function createDiscoveryRoutes(ctx) {
         ];
         res.type('application/xml').set('Cache-Control', TEXT).send(seo.sitemapXml(urls));
     });
+
+    // New public internet memes as RSS and Atom through openvibe-shared/seo.feedXml.
+    async function feedItems() {
+        const rows = await s.db.many("SELECT slug, title, summary, kind, status, first_seen_at, updated_at FROM meme_entries WHERE visibility = 'public' AND scope = 'internet' ORDER BY first_seen_at DESC, id DESC LIMIT 50");
+        return rows.map((e) => {
+            const url = abs(`/m/${encodeURIComponent(e.slug)}`);
+            const desc = [e.kind, e.status, e.summary].filter(Boolean).join(' · ').replace(/\s+/g, ' ').trim().slice(0, 500);
+            return {
+                title: String(e.title || 'Meme').slice(0, 160),
+                link: url,
+                guid: url,
+                description: desc,
+                ...(e.first_seen_at ? { published: e.first_seen_at } : {}),
+                ...(e.updated_at || e.first_seen_at ? { updated: e.updated_at || e.first_seen_at } : {}),
+            };
+        });
+    }
+    const feedUpdatedOf = (items) => items.reduce((max, it) => { const d = it.updated || it.published; const t = d ? Date.parse(d) : NaN; return Number.isFinite(t) && (!max || t > Date.parse(max)) ? new Date(t).toISOString() : max; }, null) || '1970-01-01T00:00:00.000Z';
+    const sendFeed = async (req, res, format) => {
+        const items = await feedItems();
+        const xml = seo.feedXml({
+            title: 'OpenVibe.Meme: newest public memes',
+            link: abs('/browse?scope=internet'),
+            description: 'The open meme encyclopedia: the newest public internet memes, with their origins and uses.',
+            language: 'en',
+            selfUrl: abs(format === 'rss' ? '/feed.xml' : '/feed.atom'),
+            publisher: { name: SITE_NAME, url: abs('/') },
+            updated: feedUpdatedOf(items),
+            items,
+        }, { format });
+        const etag = `"${crypto.createHash('sha256').update(xml).digest('hex').slice(0, 32)}"`;
+        res.type(format === 'rss' ? 'application/rss+xml' : 'application/atom+xml').set('Cache-Control', 'public, max-age=300').set('ETag', etag);
+        const inm = req.headers && req.headers['if-none-match'];
+        if (inm && String(inm).split(',').some((t) => t.trim() === etag || t.trim() === `W/${etag}`)) return res.status(304).end();
+        return res.send(xml);
+    };
+    r.get('/feed.xml', async (req, res) => { await sendFeed(req, res, 'rss'); });
+    r.get('/feed.atom', async (req, res) => { await sendFeed(req, res, 'atom'); });
 
     return r;
 }
