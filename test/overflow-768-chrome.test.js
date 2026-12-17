@@ -29,7 +29,7 @@ const server = http.createServer((req, res) => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meme-768-'));
     const browser = await h.launch({ tmpDir });
     try {
-        for (const width of [768, 900, 1280]) {
+        for (const width of [390, 481, 768, 900, 1280]) {
             const p = await h.openPage(browser, await browser.newContext(), { width, height: 800 });
             await p.goto(`http://127.0.0.1:${server.address().port}/`, { maxMs: 8000 });
             const r = await p.evaluate(`(() => {
