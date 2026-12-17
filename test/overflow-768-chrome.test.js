@@ -16,9 +16,9 @@ const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 <div class="mm-tree" style="width:300px;margin:0"><span class="mm-node mm-node-root"><b>A meme's origin</b></span>
 <span class="mm-sticker mm-s1">origin</span><span class="mm-sticker mm-s2">remix</span><span class="mm-sticker mm-s3">history</span></div>
 <form class="mm-browse-filters mm-card"><label class="mm-field"><span>Search</span><input type="search" placeholder="Try a meme name or phrase"></label>
-<label class="mm-field"><span>Collection</span><select><option>All collections</option></select></label>
+<label class="mm-field"><span>Collection</span><select><option>All</option></select></label>
 <label class="mm-field"><span>Type</span><select><option>Internet memes</option></select></label>
-<label class="mm-field"><span>Order</span><select><option>Recently added</option></select></label><button class="mm-btn" type="submit">Find memes</button></form>
+<label class="mm-field"><span>Order</span><select><option>Newest</option></select></label><button class="mm-btn" type="submit">Find memes</button></form>
 <div style="height:2000px"></div></div></body></html>`;
 const server = http.createServer((req, res) => {
     if (req.url === '/meme.css') { res.writeHead(200, { 'content-type': 'text/css' }); return res.end(css); }
