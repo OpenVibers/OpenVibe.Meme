@@ -271,3 +271,6 @@ fieldset.mm-templates, fieldset.mm-words, fieldset.mm-editor-tools { min-inline-
 
 .ov-upload__picker{max-width:100%;box-sizing:border-box;}
 .ov-upload__picker > *{min-width:0;overflow-wrap:anywhere;}
+
+/* Task 77 (12-16): the correction disclosure is a 44 px touch target (#813). */
+.mm-report summary { display: flex; align-items: center; min-height: 44px; }
