@@ -225,8 +225,8 @@ async function createApp(opts = {}) {
     // ── Pages ───────────────────────────────────────────────
     app.use(rateLimit({ windowMs: 60_000, limit: Number(process.env.MEME_RATE_LIMIT_PER_MIN) || 300, standardHeaders: true, legacyHeaders: false }));
     // ── Agent layer (openvibe-shared/agent-layer) ───────────
-    // The manifest and the Markdown twins of the public pages. Gated to twin requests only, so a browser and a
-    // page drawn for a signed-in person always reach the site's own routes; the twin renderer is signed out.
+    // Route public discovery cards and Markdown twins to Shared. Ordinary browser requests still reach the
+    // site's own routes; the twin renderer is always signed out.
     {
         const agentLayer = require('openvibe-shared/agent-layer');
         const agent = express.Router();
@@ -234,7 +234,8 @@ async function createApp(opts = {}) {
             const twinPath = req.path.endsWith('.md');
             const twinFormat = req.query.format === 'markdown';
             const twinAccept = !!(req.headers.accept && req.accepts(['html', 'text/markdown']) === 'text/markdown');
-            if (req.path === '/.well-known/agent.json' || twinPath || twinFormat || twinAccept) return next();
+            const discovery = ['/.well-known/agent.json', '/.well-known/mcp.json', '/.well-known/mcp'].includes(req.path);
+            if (discovery || twinPath || twinFormat || twinAccept) return next();
             return next('router');
         });
         agentLayer.mount(agent, { descriptor: require('./agent-descriptor'), render: require('./agent-pages').createAgentPages(ctx).renderPublicPage });
