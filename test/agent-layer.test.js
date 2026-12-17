@@ -20,6 +20,27 @@ const { boot, check, done } = require('./helpers/boot');
             assert.strictEqual(m.mcp, undefined);
         });
 
+        await check('both MCP discovery aliases describe the Network server without adding a Meme MCP endpoint', async () => {
+            const card = await t.get('/.well-known/mcp.json');
+            const alias = await t.get('/.well-known/mcp');
+            for (const r of [card, alias]) {
+                assert.strictEqual(r.status, 200);
+                assert.match(r.headers.get('content-type'), /application\/json/);
+                const m = r.json();
+                assert.strictEqual(m.network, 'OpenVibe');
+                assert.strictEqual(m.site, 'openvibe.meme');
+                assert.strictEqual(m.agentCard, 'https://openvibe.meme/.well-known/agent.json');
+                assert.deepStrictEqual(m.servers.map(({ url, transport }) => ({ url, transport })), [
+                    { url: 'https://openvibe.services/mcp', transport: 'streamable-http' },
+                ]);
+            }
+            assert.deepStrictEqual(alias.json(), card.json());
+            const head = await t.get('/.well-known/mcp.json', { method: 'HEAD' });
+            assert.strictEqual(head.status, 200);
+            assert.strictEqual(head.text, '');
+            assert.strictEqual((await t.get('/mcp')).status, 404);
+        });
+
         await check('the home names its twin in the head and the Link header', async () => {
             const r = await t.get('/');
             assert.strictEqual(r.status, 200);
