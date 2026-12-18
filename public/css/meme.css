@@ -217,7 +217,7 @@ html.ov-motion .mm-demo-bars i { animation: mm-bar .9s cubic-bezier(.2,.7,.2,1) 
     #mm-caption-form .mm-actions { position: static; padding: 8px 0; border: 0; background: transparent; }
     #mm-caption-form .mm-actions .mm-btn { min-height: 48px; flex: 1; }
 }
-@media (max-width: 380px) { .mm-browse-filters { grid-template-columns: minmax(0, 1fr); } .mm-browse-filters .mm-field:first-child, .mm-browse-filters > .mm-btn { grid-column: auto; } }
+@media (max-width: 480px) { .mm-browse-filters { grid-template-columns: minmax(0, 1fr); } .mm-browse-filters .mm-field, .mm-browse-filters .mm-field:first-child, .mm-browse-filters > .mm-btn { grid-column: 1 / -1; } .mm-browse-filters label.mm-field:nth-of-type(4) { grid-column: 1 / -1; } }
 
 /* Be the first (10-31): what is still missing, one short row below the scenes, never an empty section up top. */
 .mm-first-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; }
