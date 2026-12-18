@@ -29,7 +29,7 @@ const server = http.createServer((req, res) => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meme-768-'));
     const browser = await h.launch({ tmpDir });
     try {
-        for (const width of [390, 481, 768, 900, 1280]) {
+        for (const width of [390, 480, 481, 768, 900, 1280]) {
             const p = await h.openPage(browser, await browser.newContext(), { width, height: 800 });
             await p.goto(`http://127.0.0.1:${server.address().port}/`, { maxMs: 8000 });
             const r = await p.evaluate(`(() => {
@@ -43,7 +43,8 @@ const server = http.createServer((req, res) => {
             assert.strictEqual(r.sx, 0, `${width} px: no sideways scroll (button right ${r.button.right}, client ${r.client})`);
             assert.ok(r.s3Right <= r.stageRight + 6, `${width} px: the last sticker stays on its stage (${r.s3Right} > ${r.stageRight})`);
             assert.ok(r.fields.length === 4, `${width} px: all four filters rendered`);
-            assert.strictEqual(r.grid, width <= 480 ? 1 : 2, `${width} px: the browse filters use ${width <= 480 ? 'one stacked column' : 'two columns'} (${r.grid})`);
+            const columns = { 390: 1, 480: 1, 481: 2, 768: 3, 900: 3, 1280: 5 }[width];
+            assert.strictEqual(r.grid, columns, `${width} px: the browse filters use ${columns} columns (${r.grid})`);
             for (const f of r.fields) assert.ok(f.left >= 0 && f.right <= r.client + 0.5 && f.w > 0 && f.h > 0, `${width} px: filter fits (${f.left}..${f.right} of ${r.client})`);
             assert.ok(r.button.left >= 0 && r.button.right <= r.client + 0.5 && r.button.w > 0 && r.button.h >= 44, `${width} px: Find memes stays a usable control inside the viewport (${r.button.left}..${r.button.right}, ${r.button.h}px tall)`);
         }
