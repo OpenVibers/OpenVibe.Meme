@@ -141,6 +141,12 @@ async function createApp(opts = {}) {
     app.locals.metrics = metrics.registry;
     ctx.telemetry = createHttpTelemetry({ service: 'meme', sink: opts.telemetrySink || createPgTelemetrySink({ db: s.db, log }), skipPrefixes: ['/shared'], intervalMs: 60_000 });
     app.use(ctx.telemetry.middleware());
+    // Server request analytics to Network's P1 ingest (server/analytics.js, plan-analytics-1219 P1):
+    // created once at boot from ANALYTICS_INGEST_URL. Unset (tests, drills, not yet turned on) → null,
+    // nothing mounted, nothing sent.
+    const analytics = opts.analytics !== undefined ? opts.analytics : require('./analytics').createAnalyticsCollector({ config, fetchImpl, log });
+    if (analytics) app.use(analytics);
+    ctx.analytics = analytics;
     app.locals.ctx = ctx;
 
     const valkey = opts.valkey !== undefined ? opts.valkey : (config.valkey.url ? require('openvibe-sdk/valkey').createValkey({ url: config.valkey.url, prefix: config.valkey.prefix, log }) : null);
