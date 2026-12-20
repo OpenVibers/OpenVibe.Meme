@@ -5,7 +5,7 @@
  * Listens on PORT (5120) behind nginx (deploy/).
  */
 const { createApp } = require('./app');
-const { gracefulStop } = require('openvibe-sdk/service');
+const { gracefulStop, within } = require('openvibe-sdk/service');
 const { startTelemetryRetention } = require('openvibe-sdk/telemetry');
 const { startSubscriptions } = require('openvibe-sdk/account-data');
 
@@ -25,7 +25,9 @@ function createLifecycle({ server, ctx, exit, signals, timers = [], extra = [] }
             () => ctx.reddit.stop(),
             () => ctx.searchRelay.stop(),
             () => ctx.eventOutbox.stop(),
-            async () => { clearInterval(ctx.telemetryTick); if (ctx.retention) await ctx.retention.stop(); if (ctx.telemetry) await ctx.telemetry.stop(); if (ctx.analytics) await ctx.analytics.stop(); },
+            // Analytics flush is best-effort inside the deadline: a stalled ingest must never
+            // exhaust the shutdown budget before the store and subscriptions close.
+            async () => { clearInterval(ctx.telemetryTick); if (ctx.retention) await ctx.retention.stop(); if (ctx.telemetry) await ctx.telemetry.stop(); if (ctx.analytics) await within(2000, ctx.analytics.stop()); },
             () => ctx.s.close(),
             ...extra,
         ],
