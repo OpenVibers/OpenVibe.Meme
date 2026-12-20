@@ -13,7 +13,9 @@ const cache = require('openvibe-shared/cache-policy');
 const { asyncRouter } = require('./router');
 
 const SITE_NAME = 'OpenVibe.Meme';
-const DESCRIPTION = 'Explore an open meme encyclopedia: learn what memes mean, trace their origins and variations, and make your own with reusable templates.';
+// The one home summary: JSON-LD, llms.txt, both home renderers and the layout
+// fallback (identical literal there, pinned by the seo test) all serve this.
+const DESCRIPTION = 'An open encyclopedia of internet memes with origins and templates, plus a meme maker: caption a template and export a PNG.';
 const DISALLOW = ['/auth/', '/api/', '/internal', '/metrics'];
 
 function dayOf(ts) {
@@ -35,7 +37,7 @@ function homeJsonLd(config) {
 
 function publicPages() {
     return [
-        { path: '/', changefreq: 'daily', priority: 1.0, title: 'OpenVibe.Meme home', text: 'An open meme encyclopedia with researched entries, a weekly favorite, and a caption maker.' },
+        { path: '/', changefreq: 'daily', priority: 1.0, title: 'OpenVibe.Meme: Meme Encyclopedia & Meme Maker', text: 'An open meme encyclopedia with researched entries, a weekly favorite, and a caption maker.' },
         { path: '/browse', changefreq: 'daily', priority: 0.9, title: 'Explore internet memes', text: 'Search an open encyclopedia of internet memes, origins, variations, and reusable templates.' },
         { path: '/week', changefreq: 'daily', priority: 0.9, title: 'Meme of the week', text: 'This week’s candidates and the people’s vote.' },
         { path: '/make', changefreq: 'weekly', priority: 0.7, title: 'Meme maker', text: 'Pick a reusable template, write a caption, preview it, and export a PNG.' },
@@ -65,14 +67,14 @@ function createDiscoveryRoutes(ctx) {
             // /api/ paths and other sites' links as they are). What an agent may skip is in `optional`, written last.
             markdown: true,
             base: site,
-            summary: 'OpenVibe.Meme is an open encyclopedia of internet memes and a maker attached to each entry. Pages explain a format, cite its origin and spread, connect variations and related memes, and link reusable templates.',
+            summary: DESCRIPTION,
             details: 'GET /browse searches the server-rendered internet-meme library. GET /api/v1/memes lists public internet memes; GET /api/v1/memes/:slug adds citations and the use timeline. GET /api/v1/templates lists reusable templates, and signed-in POST /api/v1/render returns a PNG. Live references enrich a known meme only when its name appears in a public transcript; stream catchphrases do not become meme entries.',
             sections: [
                 { title: 'Start here', links: [
                     { title: 'OpenVibe.Meme', url: abs('/'), note: 'internet meme encyclopedia and maker' },
-                    { title: 'Explore memes', url: abs('/browse') },
+                    { title: 'Explore memes', url: abs('/browse'), note: 'search origins, variations and reusable templates' },
                     { title: 'The ballot', url: abs('/week') },
-                    { title: 'Meme maker', url: abs('/make') },
+                    { title: 'Meme maker', url: abs('/make'), note: 'pick a template, write a caption, export a PNG' },
                     { title: 'The API', url: abs('/developers') },
                 ] },
                 { title: 'Machine-readable', links: [
