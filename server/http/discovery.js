@@ -35,7 +35,7 @@ function homeJsonLd(config) {
 
 function publicPages() {
     return [
-        { path: '/', changefreq: 'daily', priority: 1.0, title: 'OpenVibe.Meme home', text: 'An open meme encyclopedia with researched entries, a weekly favorite, and a caption maker.' },
+        { path: '/', changefreq: 'daily', priority: 1.0, title: 'OpenVibe.Meme: Meme Encyclopedia & Meme Maker', text: 'An open meme encyclopedia with researched entries, a weekly favorite, and a caption maker.' },
         { path: '/browse', changefreq: 'daily', priority: 0.9, title: 'Explore internet memes', text: 'Search an open encyclopedia of internet memes, origins, variations, and reusable templates.' },
         { path: '/week', changefreq: 'daily', priority: 0.9, title: 'Meme of the week', text: 'This week’s candidates and the people’s vote.' },
         { path: '/make', changefreq: 'weekly', priority: 0.7, title: 'Meme maker', text: 'Pick a reusable template, write a caption, preview it, and export a PNG.' },
@@ -70,9 +70,9 @@ function createDiscoveryRoutes(ctx) {
             sections: [
                 { title: 'Start here', links: [
                     { title: 'OpenVibe.Meme', url: abs('/'), note: 'internet meme encyclopedia and maker' },
-                    { title: 'Explore memes', url: abs('/browse') },
+                    { title: 'Explore memes', url: abs('/browse'), note: 'search origins, variations and reusable templates' },
                     { title: 'The ballot', url: abs('/week') },
-                    { title: 'Meme maker', url: abs('/make') },
+                    { title: 'Meme maker', url: abs('/make'), note: 'pick a template, write a caption, export a PNG' },
                     { title: 'The API', url: abs('/developers') },
                 ] },
                 { title: 'Machine-readable', links: [

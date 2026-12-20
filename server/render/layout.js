@@ -72,10 +72,10 @@ function renderPage(o) {
     return shell.page({
         name: SITE_NAME,
         lang: 'en',
-        title: o.title || `${SITE_NAME}: ${TAGLINE}`,
+        title: o.title || `${SITE_NAME}: Meme Encyclopedia & Meme Maker`,
         titleSuffix: o.title ? ` · ${SITE_NAME}` : '',
         siteName: SITE_NAME,
-        description: o.description || `${SITE_NAME} — ${TAGLINE}`,
+        description: o.description || 'An open encyclopedia of internet memes with origins and templates, plus a meme maker: caption a template and export a PNG.',
         canonical,
         agentLayer: Boolean(o.agentLayer),
         robots: o.index ? 'index, follow' : 'noindex, nofollow',
