@@ -13,7 +13,9 @@ const cache = require('openvibe-shared/cache-policy');
 const { asyncRouter } = require('./router');
 
 const SITE_NAME = 'OpenVibe.Meme';
-const DESCRIPTION = 'Explore an open meme encyclopedia: learn what memes mean, trace their origins and variations, and make your own with reusable templates.';
+// The one home summary: JSON-LD, llms.txt, both home renderers and the layout
+// fallback (identical literal there, pinned by the seo test) all serve this.
+const DESCRIPTION = 'An open encyclopedia of internet memes with origins and templates, plus a meme maker: caption a template and export a PNG.';
 const DISALLOW = ['/auth/', '/api/', '/internal', '/metrics'];
 
 function dayOf(ts) {
@@ -65,7 +67,7 @@ function createDiscoveryRoutes(ctx) {
             // /api/ paths and other sites' links as they are). What an agent may skip is in `optional`, written last.
             markdown: true,
             base: site,
-            summary: 'OpenVibe.Meme is an open encyclopedia of internet memes and a maker attached to each entry. Pages explain a format, cite its origin and spread, connect variations and related memes, and link reusable templates.',
+            summary: DESCRIPTION,
             details: 'GET /browse searches the server-rendered internet-meme library. GET /api/v1/memes lists public internet memes; GET /api/v1/memes/:slug adds citations and the use timeline. GET /api/v1/templates lists reusable templates, and signed-in POST /api/v1/render returns a PNG. Live references enrich a known meme only when its name appears in a public transcript; stream catchphrases do not become meme entries.',
             sections: [
                 { title: 'Start here', links: [

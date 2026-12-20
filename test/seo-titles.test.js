@@ -12,7 +12,9 @@ const assert = require('assert');
 const http = require('http');
 const express = require('express');
 const { renderPage } = require('../server/render/layout');
-const { createDiscoveryRoutes, publicPages } = require('../server/http/discovery');
+const { createDiscoveryRoutes, publicPages, DESCRIPTION } = require('../server/http/discovery');
+const { createPageRoutes } = require('../server/http/pages');
+const { createAgentPages } = require('../server/agent-pages');
 
 const decode = (s) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 const titleOf = (html) => decode((html.match(/<title>([^<]*)<\/title>/) || [])[1] || '');
@@ -78,6 +80,43 @@ function get(server, path) {
             assert.ok(llms.body.includes('- [Explore memes](https://openvibe.meme/browse.md): search origins, variations and reusable templates'), 'Start here explore note is searched');
             assert.ok(llms.body.includes('- [Meme maker](https://openvibe.meme/make.md): pick a template, write a caption, export a PNG'), 'Start here maker note is searched');
         } finally { server.close(); }
+    });
+
+    await check('the served home route, agent twin, JSON-LD and llms.txt all carry the one shared summary', async () => {
+        assert.strictEqual(DESCRIPTION, 'An open encyclopedia of internet memes with origins and templates, plus a meme maker: caption a template and export a PNG.', 'one shared home summary');
+        const ctx = {
+            config,
+            s: { now: () => new Date(), db: { many: async () => [{ entries: 0, citations: 0 }] } },
+            entries: {
+                list: async () => ({ entries: [] }),
+                week: async () => ({ candidates: [] }),
+                trendingTemplates: async () => [],
+            },
+        };
+        const app = express();
+        app.use((req, res, next) => { req.viewer = null; next(); });
+        app.use(createPageRoutes(ctx));
+        app.use(createDiscoveryRoutes({ config, s: ctx.s, store: {} }));
+        const server = app.listen(0, '127.0.0.1');
+        await new Promise((r) => server.once('listening', r));
+        try {
+            const home = await get(server, '/');
+            assert.strictEqual(home.status, 200, 'served home answers');
+            assert.strictEqual(metaOf(home.body, 'description'), DESCRIPTION, 'served meta description is the shared summary');
+            assert.strictEqual(metaOf(home.body, 'og:description'), DESCRIPTION, 'served og:description is the shared summary');
+            assert.strictEqual(metaOf(home.body, 'twitter:description'), DESCRIPTION, 'served twitter:description is the shared summary');
+            assert.ok(!home.body.split('</head>')[0].includes('draggable text, stickers, AI caption ideas'), 'old explicit description is gone from the served head');
+            assert.ok(home.body.includes(DESCRIPTION), 'served JSON-LD carries the shared summary');
+
+            const llms = await get(server, '/llms.txt');
+            assert.strictEqual(llms.status, 200);
+            assert.ok(llms.body.includes(`> ${DESCRIPTION}`), 'served llms.txt summary is the shared summary');
+        } finally { server.close(); }
+
+        const rendered = await createAgentPages(ctx).renderPublicPage('/');
+        assert.strictEqual(metaOf(rendered.html, 'description'), DESCRIPTION, 'agent twin meta description is the shared summary');
+        assert.strictEqual(metaOf(rendered.html, 'og:description'), DESCRIPTION, 'agent twin og:description is the shared summary');
+        assert.strictEqual(metaOf(rendered.html, 'twitter:description'), DESCRIPTION, 'agent twin twitter:description is the shared summary');
     });
 
     if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

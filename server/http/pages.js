@@ -18,7 +18,7 @@ const express = require('express');
 const seo = require('openvibe-shared/seo');
 const social = require('openvibe-shared/social');
 const { asyncRouter } = require('./router');
-const { createDiscoveryRoutes, homeJsonLd } = require('./discovery');
+const { createDiscoveryRoutes, homeJsonLd, DESCRIPTION } = require('./discovery');
 const { sameOrigin } = require('./principal');
 const { html, raw, notice } = require('../render/html');
 const { send, SITE_NAME } = require('../render/layout');
@@ -56,7 +56,7 @@ function createPageRoutes(ctx) {
         return page(req, res, {
             index: true, cache: PUBLIC_CACHE, agentLayer: true,
             title: null,
-            description: 'Explore an open meme encyclopedia with cited origins and remixes; make a meme with draggable text, stickers, AI caption ideas, and PNG/GIF/MP4 downloads.',
+            description: DESCRIPTION,
             jsonLd: homeJsonLd(config),
             body: raw(views.home({ trending, week: weekOut, counts: c, feature, templatesToday })),
         });
