@@ -20,13 +20,39 @@ const social = require('openvibe-shared/social');
 const { asyncRouter } = require('./router');
 const { createDiscoveryRoutes, homeJsonLd } = require('./discovery');
 const { sameOrigin } = require('./principal');
-const { html, raw, notice } = require('../render/html');
+const { esc, html, raw, notice } = require('../render/html');
 const { send, SITE_NAME } = require('../render/layout');
 const { isStaff } = require('../identity/staff');
 const { currentWeek } = require('../week');
 const views = require('../views');
 
 const PUBLIC_CACHE = 'public, max-age=60';
+
+// The glossary's kind order (plan-link-graph-1218 piece 2): sites first, then the things said
+// about them; any other kind follows alphabetically so a new registry kind still renders.
+const GLOSSARY_KINDS = [['site', 'Sites'], ['concept', 'Concepts'], ['product', 'Products'], ['service', 'Services'], ['feature', 'Features']];
+
+/** /glossary: every term the network registry links to, grouped by kind, each linking to its best page. */
+function glossaryPage({ terms = [], version = '' } = {}) {
+    const byKind = new Map();
+    for (const term of terms) {
+        if (!byKind.has(term.kind)) byKind.set(term.kind, []);
+        byKind.get(term.kind).push(term);
+    }
+    for (const list of byKind.values()) list.sort((a, b) => a.label.localeCompare(b.label));
+    const ordered = [...GLOSSARY_KINDS.filter(([k]) => byKind.has(k)),
+        ...[...byKind.keys()].filter((k) => !GLOSSARY_KINDS.some(([g]) => g === k)).sort().map((k) => [k, k])];
+    if (!ordered.length) {
+        return `<div class="mm-wrap mm-page-pad mm-narrow"><h1>Glossary</h1><p>Nothing is in the network glossary yet. When the term registry has entries, they will be listed here.</p></div>`;
+    }
+    const row = (t) => `<dt><a href="${esc(t.url)}">${esc(t.label)}</a></dt>`
+        + (t.summary ? `<dd>${esc(t.summary)}${t.site ? ` <span class="muted">(${esc(t.site)})</span>` : ''}</dd>` : (t.site ? `<dd class="muted">${esc(t.site)}</dd>` : ''))
+        + (t.aliases && t.aliases.length ? `<dd class="muted">Also called: ${esc(t.aliases.join(', '))}</dd>` : '');
+    return `<div class="mm-wrap mm-page-pad mm-narrow"><h1>Glossary</h1>
+<p class="muted">${terms.length} term${terms.length === 1 ? '' : 's'} OpenVibe links to, from the network registry${version ? ` (version ${esc(version)})` : ''}. Each one links to the best page for it: a site, a docs section, a tool or a wiki article.</p>
+<nav aria-label="Glossary sections"><ul>${ordered.map(([k, label]) => `<li><a href="#glossary-${esc(k)}">${esc(label)} (${byKind.get(k).length})</a></li>`).join('')}</ul></nav>
+${ordered.map(([k, label]) => `<section><h2 id="glossary-${esc(k)}">${esc(label)}</h2><dl>${byKind.get(k).map(row).join('')}</dl></section>`).join('\n')}</div>`;
+}
 
 function createPageRoutes(ctx) {
     const { config, s, entries } = ctx;
@@ -238,6 +264,22 @@ function createPageRoutes(ctx) {
         });
     });
 
+    // /glossary (plan-link-graph-1218 piece 7): the network term registry rendered as this site's own
+    // glossary page. The client caches by TTL and serves its last good entry on a failed refresh; with
+    // nothing cached a registry outage answers an honest 503 instead of inventing terms.
+    const termsClient = require('../clients/terms').createTermsClient({ networkUrl: config.networkUrl });
+    r.get('/glossary', async (req, res) => {
+        let data;
+        try { data = await termsClient.list(); }
+        catch { return page(req, res, { index: false, title: 'Glossary unavailable', body: raw(html`<div class="mm-wrap mm-page-pad mm-narrow"><div class="mm-empty"><h1>Glossary unavailable</h1><p>The network term registry could not be read just now. Please try again in a few minutes.</p></div></div>`) }, 503); }
+        return page(req, res, {
+            index: true, cache: PUBLIC_CACHE, title: 'Glossary',
+            description: 'Every term OpenVibe links to, from the network term registry: sites, concepts, products, services and features.',
+            jsonLd: [seo.jsonLd.itemList('OpenVibe glossary', data.terms.slice(0, 50).map((term) => ({ name: term.label, url: term.url })), { url: `${base()}/glossary` })],
+            body: raw(glossaryPage(data)),
+        });
+    });
+
     // ── Developers ──────────────────────────────────────────
     r.get('/developers', (req, res) => page(req, res, {
         index: true, cache: PUBLIC_CACHE, agentLayer: true,
@@ -257,4 +299,4 @@ function createPageRoutes(ctx) {
     return r;
 }
 
-module.exports = { createPageRoutes };
+module.exports = { createPageRoutes, glossaryPage };
