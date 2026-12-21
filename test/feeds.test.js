@@ -1,5 +1,5 @@
 'use strict';
-// RSS/Atom feeds for the newest public entries (seo.feedXml), ETag and 304, head links, llms Feeds line.
+// RSS, Atom and JSON Feed for the newest public entries (seo.feedXml), ETag and 304, head links, llms Feeds line and command line.
 const assert = require('assert');
 const { boot, check, done } = require('./helpers/boot');
 
@@ -57,15 +57,37 @@ const assertAtomRfc4287 = (xml, name, url) => {
             const stale = await t.get('/feed.atom', { headers: { 'If-None-Match': '"stale"' } });
             assert.strictEqual(stale.status, 200);
         });
-        await check('head links (feedLinkTags) and llms.txt Feeds line', async () => {
+        await check('feed.json: JSON Feed 1.1 of public entries only, ETag 304 and same order', async () => {
+            const r = await t.get('/feed.json');
+            assert.strictEqual(r.status, 200, r.text);
+            assert.match(r.headers.get('content-type'), /^application\/feed\+json/);
+            assert.strictEqual(r.headers.get('cache-control'), 'public, max-age=300');
+            assert.ok(r.headers.get('etag'), 'ETag');
+            const body = JSON.parse(r.text);
+            assert.strictEqual(body.version, 'https://jsonfeed.org/version/1.1');
+            assert.strictEqual(body.title, 'OpenVibe.Meme: newest public memes');
+            assert.strictEqual(body.feed_url, 'https://openvibe.meme/feed.json');
+            assert.strictEqual(body.home_page_url, 'https://openvibe.meme/browse?scope=internet');
+            assert.deepStrictEqual(body.items.map((it) => it.title), ['Public One', 'Public Two']);
+            assert.deepStrictEqual(body.items.map((it) => it.url), ['https://openvibe.meme/m/public-one', 'https://openvibe.meme/m/public-two']);
+            for (const gone of ['Hidden One', 'Unlisted One', 'OpenVibe Catchphrase', 'hidden-one', 'unlisted-one', 'openvibe-one']) assert.ok(!r.text.includes(gone), `${gone} stays out of the JSON feed`);
+            const cached = await t.get('/feed.json', { headers: { 'If-None-Match': r.headers.get('etag') } });
+            assert.strictEqual(cached.status, 304);
+            assert.strictEqual(cached.text, '');
+        });
+        await check('head links (feedLinkTags) and llms.txt Feeds line and command line', async () => {
             const home = await t.get('/');
             assert.strictEqual(home.status, 200);
             assert.ok(home.text.includes('type="application/rss+xml"') && home.text.includes('href="/feed.xml"'));
             assert.ok(home.text.includes('type="application/atom+xml"') && home.text.includes('href="/feed.atom"'));
+            assert.ok(home.text.includes('type="application/feed+json"') && home.text.includes('href="/feed.json"'));
             const llms = await t.get('/llms.txt');
             assert.ok(llms.text.includes('https://openvibe.meme/feed.xml'));
             assert.ok(llms.text.includes('https://openvibe.meme/feed.atom'));
             assert.ok(/Feeds/.test(llms.text));
+            assert.ok(llms.text.includes('## Command line'), 'llms.txt has a Command line section');
+            assert.ok(llms.text.includes(`curl -fsS "https://openvibe.meme/api/v1/memes?scope=internet&limit=5" | jq '.entries | map({slug, title})'`));
+            assert.ok(llms.text.indexOf('## Command line') < llms.text.indexOf('## Optional'), 'command line comes before Optional');
         });
         await check('Atom output is valid RFC 4287 with a feed-level author and entry updates', async () => {
             const r = await t.get('/feed.atom');
