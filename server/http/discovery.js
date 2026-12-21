@@ -67,7 +67,7 @@ Public meme JSON and Markdown with curl and jq:
 \`\`\`sh
 curl -fsS "${abs('/api/v1/memes?scope=internet&limit=5')}" | jq '.entries | map({slug, title})'
 curl -fsS "${abs('/api/v1/templates')}" | jq '.count'
-curl -fsS -H "Accept: text/markdown" "${abs('/browse')}" | head -20
+curl -fsS "${abs('/browse.md')}" | head -20
 \`\`\`
 `;
     r.get('/llms.txt', (_req, res) => {
@@ -89,7 +89,7 @@ curl -fsS -H "Accept: text/markdown" "${abs('/browse')}" | head -20
                 ] },
                 { title: 'Machine-readable', links: [
                     { title: 'Public entries (JSON)', url: abs('/api/v1/entries') },
-                    { title: 'Feeds', url: abs('/feed.xml'), note: `RSS and Atom (${abs('/feed.atom')}) for newest public memes` },
+                    { title: 'Feeds', url: abs('/feed.xml'), note: `RSS, Atom (${abs('/feed.atom')}) and JSON Feed (${abs('/feed.json')}) for newest public memes` },
                     { title: 'Release metadata (JSON)', url: abs('/release.json') },
                 ] },
             ],

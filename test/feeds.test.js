@@ -84,10 +84,22 @@ const assertAtomRfc4287 = (xml, name, url) => {
             const llms = await t.get('/llms.txt');
             assert.ok(llms.text.includes('https://openvibe.meme/feed.xml'));
             assert.ok(llms.text.includes('https://openvibe.meme/feed.atom'));
+            assert.ok(llms.text.includes('https://openvibe.meme/feed.json'), 'llms.txt lists the JSON Feed');
             assert.ok(/Feeds/.test(llms.text));
             assert.ok(llms.text.includes('## Command line'), 'llms.txt has a Command line section');
             assert.ok(llms.text.includes(`curl -fsS "https://openvibe.meme/api/v1/memes?scope=internet&limit=5" | jq '.entries | map({slug, title})'`));
+            assert.ok(llms.text.includes(`curl -fsS "https://openvibe.meme/browse.md" | head -20`), 'the recipe uses the verified Markdown twin');
             assert.ok(llms.text.indexOf('## Command line') < llms.text.indexOf('## Optional'), 'command line comes before Optional');
+            // Cold and warm: after a public HTML /browse response (cached with Cookie variation only), /browse.md is Markdown.
+            const html = await t.get('/browse');
+            assert.strictEqual(html.status, 200);
+            assert.match(html.headers.get('content-type') || '', /^text\/html/);
+            for (let i = 0; i < 2; i++) {
+                const md = await t.get('/browse.md');
+                assert.strictEqual(md.status, 200);
+                assert.match(md.headers.get('content-type') || '', /^text\/markdown/);
+                assert.ok(md.text.startsWith('---\n') && md.text.includes('# Explore memes'), 'browse.md serves Markdown before and after warm HTML');
+            }
         });
         await check('Atom output is valid RFC 4287 with a feed-level author and entry updates', async () => {
             const r = await t.get('/feed.atom');
