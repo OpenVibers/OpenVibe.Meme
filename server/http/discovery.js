@@ -60,8 +60,18 @@ function createDiscoveryRoutes(ctx) {
             + `# Agent manifest: ${abs('/.well-known/agent.json')}\n`);
     });
 
+    const commandLine = () => `## Command line
+
+Public meme JSON and Markdown with curl and jq:
+
+\`\`\`sh
+curl -fsS "${abs('/api/v1/memes?scope=internet&limit=5')}" | jq '.entries | map({slug, title})'
+curl -fsS "${abs('/api/v1/templates')}" | jq '.count'
+curl -fsS "${abs('/browse.md')}" | head -20
+\`\`\`
+`;
     r.get('/llms.txt', (_req, res) => {
-        res.type('text/plain').set('Cache-Control', TEXT).send(seo.llmsTxt({
+        const llms = seo.llmsTxt({
             name: SITE_NAME,
             // AGT-5: each of Meme's own pages is linked at its Markdown twin (openvibe-shared 4.108.0 leaves files,
             // /api/ paths and other sites' links as they are). What an agent may skip is in `optional`, written last.
@@ -79,7 +89,7 @@ function createDiscoveryRoutes(ctx) {
                 ] },
                 { title: 'Machine-readable', links: [
                     { title: 'Public entries (JSON)', url: abs('/api/v1/entries') },
-                    { title: 'Feeds', url: abs('/feed.xml'), note: `RSS and Atom (${abs('/feed.atom')}) for newest public memes` },
+                    { title: 'Feeds', url: abs('/feed.xml'), note: `RSS, Atom (${abs('/feed.atom')}) and JSON Feed (${abs('/feed.json')}) for newest public memes` },
                     { title: 'Release metadata (JSON)', url: abs('/release.json') },
                 ] },
             ],
@@ -92,7 +102,9 @@ function createDiscoveryRoutes(ctx) {
                 { title: 'OpenVibe.Video', url: 'https://openvibe.video', note: 'the canonical ?t= moment' },
                 { title: 'OpenVibe.Network', url: 'https://openvibe.network', note: 'accounts and staff roles' },
             ],
-        }));
+        });
+        const body = llms.includes('\n## Optional\n') ? llms.replace('\n## Optional\n', `\n${commandLine()}\n## Optional\n`) : `${llms}\n${commandLine()}`;
+        res.type('text/plain').set('Cache-Control', TEXT).send(body);
     });
 
     r.get('/llms-full.txt', async (_req, res) => {
@@ -122,7 +134,7 @@ function createDiscoveryRoutes(ctx) {
         res.type('application/xml').set('Cache-Control', TEXT).send(seo.sitemapXml(urls));
     });
 
-    // New public internet memes as RSS and Atom through openvibe-shared/seo.feedXml.
+    // New public internet memes as RSS, Atom and JSON Feed through openvibe-shared/seo.feedXml.
     async function feedItems() {
         const rows = await s.db.many("SELECT slug, title, summary, kind, status, first_seen_at, updated_at FROM meme_entries WHERE visibility = 'public' AND scope = 'internet' ORDER BY first_seen_at DESC, id DESC LIMIT 50");
         return rows.map((e) => {
@@ -146,19 +158,20 @@ function createDiscoveryRoutes(ctx) {
             link: abs('/browse?scope=internet'),
             description: 'The open meme encyclopedia: the newest public internet memes, with their origins and uses.',
             language: 'en',
-            selfUrl: abs(format === 'rss' ? '/feed.xml' : '/feed.atom'),
+            selfUrl: abs(format === 'rss' ? '/feed.xml' : format === 'atom' ? '/feed.atom' : '/feed.json'),
             publisher: { name: SITE_NAME, url: abs('/') },
             updated: feedUpdatedOf(items),
             items,
         }, { format });
         const etag = `"${crypto.createHash('sha256').update(xml).digest('hex').slice(0, 32)}"`;
-        res.type(format === 'rss' ? 'application/rss+xml' : 'application/atom+xml').set('Cache-Control', 'public, max-age=300').set('ETag', etag);
+        res.type(format === 'rss' ? 'application/rss+xml' : format === 'atom' ? 'application/atom+xml' : 'application/feed+json').set('Cache-Control', 'public, max-age=300').set('ETag', etag);
         const inm = req.headers && req.headers['if-none-match'];
         if (inm && String(inm).split(',').some((t) => t.trim() === etag || t.trim() === `W/${etag}`)) return res.status(304).end();
         return res.send(xml);
     };
     r.get('/feed.xml', async (req, res) => { await sendFeed(req, res, 'rss'); });
     r.get('/feed.atom', async (req, res) => { await sendFeed(req, res, 'atom'); });
+    r.get('/feed.json', async (req, res) => { await sendFeed(req, res, 'json'); });
 
     return r;
 }
