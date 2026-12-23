@@ -62,6 +62,7 @@ const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const VERSION = require('../package.json').version;
 const { createHttpTelemetry } = require('openvibe-sdk/service');
 const { createPgTelemetrySink } = require('openvibe-sdk/telemetry');
+const analytics = require('openvibe-sdk/analytics');
 
 /**
  * opts: config, store, now (clock), fetchImpl (Network and the public upstreams), log, valkey, accountSend (a
@@ -141,6 +142,15 @@ async function createApp(opts = {}) {
     app.locals.metrics = metrics.registry;
     ctx.telemetry = createHttpTelemetry({ service: 'meme', sink: opts.telemetrySink || createPgTelemetrySink({ db: s.db, log }), skipPrefixes: ['/shared'], intervalMs: 60_000 });
     app.use(ctx.telemetry.middleware());
+    // Request analytics for Network's ingest (openvibe-sdk analytics.forService): null and nothing mounted unless
+    // ANALYTICS_INGEST_URL is set; off in a drill and without credentials or the visitor key. `mounts` are the
+    // prefixes of the routers below that have routes, so a label keeps its prefix (/api/v1/memes/:slug).
+    ctx.traffic = analytics.forService({
+        service: 'OpenVibe.Meme', baseUrl: config.baseUrl, networkUrl: config.networkInternalUrl,
+        clientId: config.oauth.clientId, clientSecret: config.oauth.clientSecret,
+        mounts: ['/auth', '/api/v1'], drill: config.drill, fetch: fetchImpl, log,
+    });
+    if (ctx.traffic) app.use(ctx.traffic);
     app.locals.ctx = ctx;
 
     const valkey = opts.valkey !== undefined ? opts.valkey : (config.valkey.url ? require('openvibe-sdk/valkey').createValkey({ url: config.valkey.url, prefix: config.valkey.prefix, log }) : null);
