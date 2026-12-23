@@ -20,27 +20,17 @@
 const { esc, time } = require('../render/html');
 const kit = require('openvibe-shared/kit');
 const sc = require('openvibe-shared/showcase');
+const { knownDate, startDates } = require('../text/dates');
 
-/**
- * A date at the precision it is known (12-16, UI note #1316: Among Us read "First seen 2018-01-01" where the record only
- * knew 2018). A year alone is stored as 1 January at midnight UTC and a month as its 1st (classics/seed.js toIsoDate,
- * yearFrom), so those show as "2018" and "2018-06"; anything else as its day.
- */
 /** A summary that only repeats the title is not shown (12-16, UI note #1487). */
 const sameTitle = (a, b) => { const w = (v) => String(v == null ? '' : v).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return !!w(a) && w(a) === w(b); };
 
-function knownDate(iso) {
-    const s = String(iso || '');
-    const m = /^(\d{4})-(\d{2})-(\d{2})T00:00:00(?:\.000)?Z$/.exec(s);
-    if (m && m[2] === '01' && m[3] === '01') return m[1];
-    if (m && m[3] === '01') return `${m[1]}-${m[2]}`;
-    return s.slice(0, 10);
-}
 
 const STATUS_LABEL = { rising: 'Rising', peaked: 'Peaked', classic: 'Classic', dead: 'Dead' };
 // classic: an internet meme from the encyclopedia (Wikidata), whose status is Classic too; its own word avoids "classic · Classic".
 const KIND_LABEL = { joke: 'Joke', catchphrase: 'Catchphrase', bit: 'Bit', meme: 'Meme', saga: 'Saga', classic: 'Internet meme' };
-const SOURCE_LABEL = { chat_message: 'Chat', vod: 'VOD', clip: 'Clip', rundown_segment: 'The Rundown', ai_paste: 'Community', stream_memory: 'Stream memory' };
+const SOURCE_LABEL = { chat_message: 'Chat', vod: 'VOD', clip: 'Clip', rundown_segment: 'The Rundown', ai_paste: 'Community', stream_memory: 'Stream memory',
+    wikipedia: 'Wikipedia', wikidata: 'Wikidata', commons: 'Wikimedia Commons' };
 
 const statusBadge = (s) => `<span class="mm-status mm-status-${esc(s)}">${esc(STATUS_LABEL[s] || s)}</span>`;
 
@@ -67,8 +57,24 @@ function citation(c, { role = null } = {}) {
     const state = c.source_status === 'live' ? '' : `<span class="mm-cite-state is-${esc(c.source_status)}">${esc(c.source_status === 'gone' ? 'source gone' : 'source hidden')}</span>`;
     return `<blockquote class="mm-cite mm-cite-${esc(c.role)}"${role ? ` data-role="${esc(role)}"` : ''} cite="${esc(c.url)}">
 <p class="mm-quote">${esc(c.quote_text)}</p>
-<footer class="mm-cite-foot"><span class="mm-cite-source">${esc(label)}</span>${place ? ` · <span class="mm-cite-place">${place}</span>` : ''} · <time datetime="${esc(c.observed_at)}">${esc(String(c.observed_at || '').slice(0, 10))}</time> · <a class="mm-cite-link" href="${esc(c.url)}" rel="nofollow noopener">the moment</a>${state}</footer>
+<footer class="mm-cite-foot"><span class="mm-cite-source">${esc(label)}</span>${place ? ` · <span class="mm-cite-place">${place}</span>` : ''} · <time datetime="${esc(c.observed_at)}">${esc(knownDate(c.observed_at))}</time> · <a class="mm-cite-link" href="${esc(c.url)}" rel="nofollow noopener">the moment</a>${state}</footer>
 </blockquote>`;
+}
+
+/**
+ * The visible note when an entry's own records give different start dates (12-23, UI note #1525). It sits in "Where it
+ * started", never inside a collapsed part, lists each date as its source gives it, and points to the correction form.
+ */
+function startDateNote(e, citations) {
+    const { dates, agree } = startDates(e, citations);
+    if (agree !== false) return '';
+    const name = (d) => d.source === 'first_seen' ? 'First seen'
+        : d.source === 'origin_page' ? `Origin page${d.publisher ? ` (${d.publisher})` : ''}`
+            : `Origin citation${d.source_type ? ` (${SOURCE_LABEL[d.source_type] || d.source_type})` : ''}`;
+    const item = (d) => `<li data-source="${esc(d.source)}">${d.url ? `<a href="${esc(d.url)}" rel="nofollow noopener">${esc(name(d))}</a>` : esc(name(d))}: <time datetime="${esc(d.date)}">${esc(d.date)}</time></li>`;
+    return `<div class="mm-note mm-date-note" id="mm-date-note" role="note"><p>Sources differ on when it started. Each date is shown as its source gives it.</p>
+<ul>${dates.map(item).join('')}</ul>
+<p><a href="#mm-entry-foot">Report a correction</a> if you know the right date. Staff review every report.</p></div>`;
 }
 
 function card(e) {
@@ -104,7 +110,7 @@ function homeCitation(feature) {
         return `<div class="mm-empty"><p>No cited moment yet.</p><a class="mm-btn mm-btn-quiet" href="/developers">How entries are built</a></div>`;
     }
     const at = clock(c.offset_seconds);
-    const when = String(c.observed_at || '').slice(0, 10);
+    const when = knownDate(c.observed_at);
     return `<blockquote class="mm-cite mm-cite-origin mm-demo-cite"><p class="mm-quote">${esc(c.quote_text)}</p><footer class="mm-cite-foot"><span class="mm-cite-source">${esc(SOURCE_LABEL[c.source_type] || c.source_type)}</span>${at ? ` · at ${esc(at)}` : ''}${when ? ` · ${esc(when)}` : ''} · <a class="mm-cite-link" href="${esc(c.url)}" rel="noopener">the moment</a></footer></blockquote>`;
 }
 
@@ -198,23 +204,24 @@ ${e.summary && !sameTitle(e.summary, e.title) ? `<p class="mm-summary">${esc(e.s
 
 <section class="mm-origin" id="mm-origin" aria-labelledby="mm-origin-h">
 <h2 id="mm-origin-h">Where it started</h2>
-${origin ? citation(origin) : (e.origin && e.origin.url ? `<p class="mm-origin-source"><a href="${esc(e.origin.url)}" rel="nofollow noopener">${esc(e.origin.title || e.origin.url)}</a>${e.origin.publisher ? ` · ${esc(e.origin.publisher)}` : ''}${e.origin.published_at ? ` · <time datetime="${esc(e.origin.published_at)}">${esc(String(e.origin.published_at).slice(0, 10))}</time>` : ''}</p>${e.origin.quote ? `<p class="mm-origin-quote"><q>${esc(e.origin.quote)}</q></p>` : ''}` : '<p class="mm-muted">No origin citation is attached yet.</p>')}
+${origin ? citation(origin) : (e.origin && e.origin.url ? `<p class="mm-origin-source"><a href="${esc(e.origin.url)}" rel="nofollow noopener">${esc(e.origin.title || e.origin.url)}</a>${e.origin.publisher ? ` · ${esc(e.origin.publisher)}` : ''}${e.origin.published_at ? ` · <time datetime="${esc(e.origin.published_at)}">${esc(knownDate(e.origin.published_at))}</time>` : ''}</p>${e.origin.quote ? `<p class="mm-origin-quote"><q>${esc(e.origin.quote)}</q></p>` : ''}` : '<p class="mm-muted">No origin citation is attached yet.</p>')}
+${startDateNote(e, citations)}
 </section>
 
 <section class="mm-timeline-sec" id="mm-timeline" aria-labelledby="mm-timeline-h">
 <h2 id="mm-timeline-h">The use timeline</h2>
-${others.length ? `<ol class="mm-timeline">${others.map((c) => `<li class="mm-timeline-item"><time class="mm-timeline-when" datetime="${esc(c.observed_at)}">${esc(String(c.observed_at || '').slice(0, 10))}</time>${citation(c)}</li>`).join('')}</ol>` : '<p class="mm-muted">No later use is cited yet. The timeline grows as the importer finds repeats.</p>'}
+${others.length ? `<ol class="mm-timeline">${others.map((c) => `<li class="mm-timeline-item"><time class="mm-timeline-when" datetime="${esc(c.observed_at)}">${esc(knownDate(c.observed_at))}</time>${citation(c)}</li>`).join('')}</ol>` : '<p class="mm-muted">No later use is cited yet. The timeline grows as the importer finds repeats.</p>'}
 </section>
 
 ${examples.length ? `<section class="mm-examples" id="mm-examples" aria-labelledby="mm-examples-h"><h2 id="mm-examples-h">Examples</h2>${examples.map((c) => citation(c)).join('')}</section>` : '<section class="mm-examples" id="mm-examples" aria-labelledby="mm-examples-h"><h2 id="mm-examples-h">Examples</h2><p class="mm-muted">No example is attached yet.</p></section>'}
 ${mediaExamples.length ? `<section class="mm-example-gallery" aria-labelledby="mm-gallery-h"><h2 id="mm-gallery-h">Remixes from the community</h2><div class="mm-gallery">${mediaExamples.map((x) => `<figure><a href="https://openvibe.media/o/${encodeURIComponent(x.media_id)}"><img src="https://openvibe.media/o/${encodeURIComponent(x.media_id)}" loading="lazy" alt="${esc(x.caption || e.title)}"></a>${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ''}${x.source_url ? `<p><a rel="nofollow noopener" href="${esc(x.source_url)}">Source</a></p>` : ''}</figure>`).join('')}</div></section>` : ''}
-${e.spread && e.spread.length ? `<section class="mm-spread" aria-labelledby="mm-spread-h"><h2 id="mm-spread-h">How it spread</h2><ol class="mm-timeline">${e.spread.map((x) => `<li class="mm-timeline-item"><time class="mm-timeline-when" datetime="${esc(x.observed_at)}">${esc(String(x.observed_at || '').slice(0, 10))}</time><div><b>${esc(x.place)}</b>${x.note ? `<p>${esc(x.note)}</p>` : ''}${x.url ? ` <a rel="nofollow noopener" href="${esc(x.url)}">Source</a>` : ''}</div></li>`).join('')}</ol></section>` : ''}
+${e.spread && e.spread.length ? `<section class="mm-spread" aria-labelledby="mm-spread-h"><h2 id="mm-spread-h">How it spread</h2><ol class="mm-timeline">${e.spread.map((x) => `<li class="mm-timeline-item"><time class="mm-timeline-when" datetime="${esc(x.observed_at)}">${esc(knownDate(x.observed_at))}</time><div><b>${esc(x.place)}</b>${x.note ? `<p>${esc(x.note)}</p>` : ''}${x.url ? ` <a rel="nofollow noopener" href="${esc(x.url)}">Source</a>` : ''}</div></li>`).join('')}</ol></section>` : ''}
 ${e.variations && e.variations.length ? `<section class="mm-variations" aria-labelledby="mm-variations-h"><h2 id="mm-variations-h">Variations</h2><ol class="mm-entries">${e.variations.map((x) => `<li class="mm-entry-card"><div class="mm-entry-link"><span class="mm-entry-title">${esc(x.name)}</span>${x.description ? `<span class="mm-entry-summary">${esc(x.description)}</span>` : ''}${x.source_url ? `<a href="${esc(x.source_url)}" rel="nofollow noopener">See source</a>` : ''}</div></li>`).join('')}</ol></section>` : ''}
 ${e.related && e.related.length ? `<nav class="mm-related" aria-labelledby="mm-related-h"><h2 id="mm-related-h">Related memes</h2><ul class="mm-entries">${e.related.map((x) => `<li class="mm-entry-card"><a class="mm-entry-link" href="/m/${esc(x.slug)}"><span class="mm-entry-title">${esc(x.title)}</span>${x.summary ? `<span class="mm-entry-summary">${esc(x.summary)}</span>` : ''}</a></li>`).join('')}</ul></nav>` : ''}
 ${liveUses.length ? `<section class="mm-live-mentions" aria-labelledby="mm-live-h"><h2 id="mm-live-h">Seen on OpenVibe.Live</h2><p class="mm-muted">This meme was named in a stream transcript.</p>${liveUses.map((c) => citation(c)).join('')}</section>` : ''}
 <details class="mm-entry-faq"><summary>How was this page documented?</summary><p>The entry summarizes cited origins, dated appearances, and community supplied examples. To request a correction or removal, use the report form below.</p></details>
 
-<footer class="mm-entry-foot">
+<footer class="mm-entry-foot" id="mm-entry-foot">
 ${reported ? '<p class="mm-note" role="status">Thank you. Staff will look at the report.</p>' : ''}
 ${problem ? `<p class="mm-note is-bad" role="alert">${esc(problem)}</p>` : ''}
 ${signedIn ? `<details class="mm-report"><summary>Report a correction or takedown</summary>
