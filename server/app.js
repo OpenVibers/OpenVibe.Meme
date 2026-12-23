@@ -62,6 +62,7 @@ const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const VERSION = require('../package.json').version;
 const { createHttpTelemetry } = require('openvibe-sdk/service');
 const { createPgTelemetrySink } = require('openvibe-sdk/telemetry');
+const analytics = require('openvibe-sdk/analytics');
 
 /**
  * opts: config, store, now (clock), fetchImpl (Network and the public upstreams), log, valkey, accountSend (a
@@ -141,12 +142,15 @@ async function createApp(opts = {}) {
     app.locals.metrics = metrics.registry;
     ctx.telemetry = createHttpTelemetry({ service: 'meme', sink: opts.telemetrySink || createPgTelemetrySink({ db: s.db, log }), skipPrefixes: ['/shared'], intervalMs: 60_000 });
     app.use(ctx.telemetry.middleware());
-    // Server request analytics to Network's P1 ingest (server/analytics.js, plan-analytics-1219 P1):
-    // created once at boot from ANALYTICS_INGEST_URL. Unset (tests, drills, not yet turned on) → null,
-    // nothing mounted, nothing sent.
-    const analytics = opts.analytics !== undefined ? opts.analytics : require('./analytics').createAnalyticsCollector({ config, fetchImpl, log });
-    if (analytics) app.use(analytics);
-    ctx.analytics = analytics;
+    // Request analytics for Network's ingest (openvibe-sdk analytics.forService): null and nothing mounted unless
+    // ANALYTICS_INGEST_URL is set; off in a drill and without credentials or the visitor key. `mounts` are the
+    // prefixes of the routers below that have routes, so a label keeps its prefix (/api/v1/memes/:slug).
+    ctx.traffic = analytics.forService({
+        service: 'OpenVibe.Meme', baseUrl: config.baseUrl, networkUrl: config.networkInternalUrl,
+        clientId: config.oauth.clientId, clientSecret: config.oauth.clientSecret,
+        mounts: ['/auth', '/api/v1'], drill: config.drill, fetch: fetchImpl, log,
+    });
+    if (ctx.traffic) app.use(ctx.traffic);
     app.locals.ctx = ctx;
 
     const valkey = opts.valkey !== undefined ? opts.valkey : (config.valkey.url ? require('openvibe-sdk/valkey').createValkey({ url: config.valkey.url, prefix: config.valkey.prefix, log }) : null);
@@ -212,25 +216,6 @@ async function createApp(opts = {}) {
     }));
 
     // ── API ─────────────────────────────────────────────────
-    // The site's own feed list (openvibe-shared/feed-source; plan §10c feed coverage v2): Network's one
-    // reader polls GET /api/v1/feed/public on every open site. The list is the public internet library,
-    // newest first, under the same visibility rules as GET /memes (entries.list never returns unlisted
-    // or hidden rows). Mounted before the API router, which answers its own errors for paths it does
-    // not know.
-    {
-        const { createFeedSource, FEED_PATH } = require('openvibe-shared/feed-source');
-        app.get(FEED_PATH, createFeedSource({
-            site: 'meme', siteName: 'Meme', origin: 'https://openvibe.meme',
-            list: async ({ limit }) => {
-                const page = await entries.list({ scope: 'internet', sort: 'newest', limit });
-                return page.entries.map((e) => ({
-                    id: e.slug, type: 'meme', kind: 'meme',
-                    title: e.title, text: e.summary || undefined,
-                    url: `https://openvibe.meme/m/${e.slug}`, picture: e.image_url || undefined, at: e.first_seen_at,
-                }));
-            },
-        }));
-    }
     app.use('/api/v1', rateLimit({ windowMs: 60_000, limit: Number(process.env.MEME_API_RATE_LIMIT_PER_MIN) || 240, standardHeaders: true, legacyHeaders: false, handler: (req, res) => contracts.http.sendProblem(res, 429, 'rate_limited', { detail: 'too many requests from this address; retry shortly', ctx: req.ov }) }));
     app.use('/api/v1', createApi(ctx));
     // GET /openapi.json (SEO-3): the API as OpenAPI 3.1. It is not in openvibe-contracts, so the document is read from

@@ -5,13 +5,13 @@
  * Listens on PORT (5120) behind nginx (deploy/).
  */
 const { createApp } = require('./app');
-const { gracefulStop, within } = require('openvibe-sdk/service');
+const { gracefulStop } = require('openvibe-sdk/service');
 const { startTelemetryRetention } = require('openvibe-sdk/telemetry');
 const { startSubscriptions } = require('openvibe-sdk/account-data');
 
 /**
  * The process stop (openvibe-sdk/service): the HTTP drain runs, then the JWKS refresher stops, the jobs stop, the
- * store closes and the Events subscriptions stop. Exported so a test can inject `exit` and `signals: false`.
+ * store closes, the Events subscriptions stop and the request analytics flush. Exported so a test can inject `exit` and `signals: false`.
  */
 function createLifecycle({ server, ctx, exit, signals, timers = [], extra = [] }) {
     return gracefulStop({
@@ -25,11 +25,11 @@ function createLifecycle({ server, ctx, exit, signals, timers = [], extra = [] }
             () => ctx.reddit.stop(),
             () => ctx.searchRelay.stop(),
             () => ctx.eventOutbox.stop(),
-            // Analytics flush is best-effort inside the deadline: a stalled ingest must never
-            // exhaust the shutdown budget before the store and subscriptions close.
-            async () => { clearInterval(ctx.telemetryTick); if (ctx.retention) await ctx.retention.stop(); if (ctx.telemetry) await ctx.telemetry.stop(); if (ctx.analytics) await within(2000, ctx.analytics.stop()); },
+            async () => { clearInterval(ctx.telemetryTick); if (ctx.retention) await ctx.retention.stop(); if (ctx.telemetry) await ctx.telemetry.stop(); },
             () => ctx.s.close(),
             ...extra,
+            // Last: the analytics flush never holds up the store or the subscriptions (the SDK bounds it to 1 s).
+            () => ctx.traffic?.stop(),
         ],
     });
 }
