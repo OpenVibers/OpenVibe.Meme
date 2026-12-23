@@ -35,6 +35,7 @@ const { asyncRouter } = require('./router');
 const { sameOrigin } = require('./principal');
 const { isStaff } = require('../identity/staff');
 const { currentWeek } = require('../week');
+const { startDates } = require('../text/dates');
 const { KINDS, STATUSES, SCOPES, LABELS, captionLines } = require('../store');
 const { renderMeme, fallbackLayout } = require('../render-png');
 const { renderStillVideo } = require('../render/video');
@@ -209,6 +210,8 @@ function createApi(ctx) {
         else res.set('Cache-Control', 'private, no-store');
         return res.json({
             ...out,
+            // When it started, per source, and whether they agree: the same answer the entry page shows (UI note #1525).
+            start_dates: startDates(out, out.citations),
             // The judge's own words about the entry: where it started and how people use it.
             ...(verdict && verdict.origin ? { notes: { origin: verdict.origin, spread: verdict.spread, examples: verdict.examples } } : {}),
             ...(staff && verdict ? { judgement: { score: verdict.score, reason: verdict.reason, judged_at: verdict.judged_at, model: verdict.model, provider: verdict.provider } } : {}),
