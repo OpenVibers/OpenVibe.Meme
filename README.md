@@ -149,7 +149,7 @@ also gets per-actor minute/hour limits (`MEME_LIMITS_MINUTE`, `MEME_LIMITS_HOUR`
 | `GET /entries?scope=&q=&status=&label=&kind=&sort=&window=&channel=&limit=&cursor=` | public entries; `scope=openvibe\|internet`; `q` matches title/summary/meaning/usage/slug; `label` is one L1 label; `sort=top&window=day\|week\|month` ranks by live uses (a cursor only on `newest`); `channel=<stream_id>` is Live's per-channel Memes block; `Cache-Control: public, max-age=60` |
 | `GET /memes?scope=internet&q=&sort=top&window=week` | internet-only meme-library alias; defaults to `scope=internet` |
 | `GET /memes/:slug` | one public internet meme with origin, spread, variations, examples, related memes, and revisions |
-| `GET /entries/:slug` | one entry with `origin` (a citation, or the web origin), `web_origin`, citations, `timeline`, `examples`, `spread`, `variations`, `related` and approved `revisions`, and the judge's `notes` (where it started, how people use it, the examples); a hidden proposal is 404 unless its author or staff |
+| `GET /entries/:slug` | one entry with `origin` (a citation, or the web origin), `web_origin`, citations, `timeline`, `examples`, `spread`, `variations`, `related` and approved `revisions`, the judge's `notes` (where it started, how people use it, the examples), and `start_dates` (the start date each record gives — First seen, the origin page, the origin citation — at its known precision, with `agree` false when they differ and null with one date; the page shows the same note); a hidden proposal is 404 unless its author or staff |
 | `GET /entries/:slug/revisions` | the approved revision history; staff also see pending and rejected ones |
 | `GET /entries/:slug/series?days=30` | uses per UTC day, zero-filled, 1–365 days |
 | `POST /entries` | signed in, same-origin: a proposal (`title`, `kind`, `scope`, `summary`, `meaning`, `usage`, `labels`, `origin`, `spread`, `variations`, `examples`, `related`) — born hidden with revision 1 pending (202); staff proposals are approved and public (201) |
@@ -389,8 +389,8 @@ forms zone for the POST routes). Not deployed by this change.
 AGPL-3.0-only. See [LICENSE](LICENSE).
 
 <!-- versions:start -->
-- openvibe-contracts: v0.478.0
-- openvibe-sdk: v0.227.0
-- openvibe-shared: v4.477.0
+- openvibe-contracts: v0.490.0
+- openvibe-sdk: v0.239.0
+- openvibe-shared: v4.492.0
 - openvibe-publishing: v1.12.3
 <!-- versions:end -->

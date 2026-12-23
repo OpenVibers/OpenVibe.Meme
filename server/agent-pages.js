@@ -6,7 +6,7 @@ const seo = require('openvibe-shared/seo');
 const views = require('./views');
 const { raw } = require('./render/html');
 const { renderPage } = require('./render/layout');
-const { homeJsonLd } = require('./http/discovery');
+const { homeJsonLd, DESCRIPTION } = require('./http/discovery');
 const { currentWeek } = require('./week');
 
 function createAgentPages(ctx) {
@@ -25,7 +25,7 @@ function createAgentPages(ctx) {
         const trending = trendResult.entries || [];
         return page('/', {
             index: true, title: null,
-            description: 'Explore an open meme encyclopedia with cited origins and remixes; make a meme with draggable text, stickers, AI caption ideas, and PNG/GIF/MP4 downloads.',
+            description: DESCRIPTION,
             jsonLd: homeJsonLd(config),
             body: raw(views.home({ trending, week: weekOut, counts: c, templatesToday })),
         });

@@ -72,10 +72,10 @@ function renderPage(o) {
     return shell.page({
         name: SITE_NAME,
         lang: 'en',
-        title: o.title || `${SITE_NAME}: ${TAGLINE}`,
+        title: o.title || `${SITE_NAME}: Meme Encyclopedia & Meme Maker`,
         titleSuffix: o.title ? ` · ${SITE_NAME}` : '',
         siteName: SITE_NAME,
-        description: o.description || `${SITE_NAME} — ${TAGLINE}`,
+        description: o.description || 'An open encyclopedia of internet memes with origins and templates, plus a meme maker: caption a template and export a PNG.',
         canonical,
         agentLayer: Boolean(o.agentLayer),
         robots: o.index ? 'index, follow' : 'noindex, nofollow',
@@ -86,7 +86,7 @@ function renderPage(o) {
         footer,
         head: `<meta name="referrer" content="strict-origin-when-cross-origin">
 ${appIcon.headTags({ site: 'meme' })}
-${seo.feedLinkTags({ rss: '/feed.xml', atom: '/feed.atom', title: 'OpenVibe.Meme — newest public memes' })}
+${seo.feedLinkTags({ rss: '/feed.xml', atom: '/feed.atom', json: '/feed.json', title: 'OpenVibe.Meme — newest public memes' })}
 <link rel="stylesheet" href="${ovServe.url('kit.css')}">
 <link rel="stylesheet" href="${ovServe.url('room.css')}">
 <link rel="stylesheet" href="${ovServe.url('showcase.css')}">
