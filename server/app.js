@@ -216,6 +216,25 @@ async function createApp(opts = {}) {
     }));
 
     // ── API ─────────────────────────────────────────────────
+    // The site's own feed list (openvibe-shared/feed-source; plan §10c feed coverage v2): Network's one
+    // reader polls GET /api/v1/feed/public on every open site. The list is the public internet library,
+    // newest first, under the same visibility rules as GET /memes (entries.list never returns unlisted
+    // or hidden rows). Mounted before the API router, which answers its own errors for paths it does
+    // not know.
+    {
+        const { createFeedSource, FEED_PATH } = require('openvibe-shared/feed-source');
+        app.get(FEED_PATH, createFeedSource({
+            site: 'meme', siteName: 'Meme', origin: 'https://openvibe.meme',
+            list: async ({ limit }) => {
+                const page = await entries.list({ scope: 'internet', sort: 'newest', limit });
+                return page.entries.map((e) => ({
+                    id: e.slug, type: 'meme', kind: 'meme',
+                    title: e.title, text: e.summary || undefined,
+                    url: `https://openvibe.meme/m/${e.slug}`, picture: e.image_url || undefined, at: e.first_seen_at,
+                }));
+            },
+        }));
+    }
     app.use('/api/v1', rateLimit({ windowMs: 60_000, limit: Number(process.env.MEME_API_RATE_LIMIT_PER_MIN) || 240, standardHeaders: true, legacyHeaders: false, handler: (req, res) => contracts.http.sendProblem(res, 429, 'rate_limited', { detail: 'too many requests from this address; retry shortly', ctx: req.ov }) }));
     app.use('/api/v1', createApi(ctx));
     // GET /openapi.json (SEO-3): the API as OpenAPI 3.1. It is not in openvibe-contracts, so the document is read from
