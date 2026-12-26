@@ -76,7 +76,7 @@ Search Fabric document.
 | `meme_variations` | entry, name, description, optional `med_` Media id, source URL | `0003_encyclopedia.sql` |
 | `meme_examples` | entry, `med_` Media id, caption, source URL — reposted pictures keep their source link | `0003_encyclopedia.sql` |
 | `meme_entry_related` | directed related pairs; the API returns both sides' public entries | `0003_encyclopedia.sql` |
-| `meme_entry_revisions` | entry, revision, author, `change` jsonb, field-by-field `diff`, moderation state `pending\|approved\|rejected`, reviewer and note | `0003_encyclopedia.sql` |
+| `meme_entry_revisions` | entry, revision, author (NULL once that account is deleted), `change` jsonb, field-by-field `diff`, moderation state `pending\|approved\|rejected`, reviewer and note | `0003_encyclopedia.sql`, `0013_revision_author_erasable.sql` |
 | `meme_entry_redirects` | a merged entry's old slug/id → the kept entry; both answer 301, and a redirect wins over a hidden row that reused the slug | `0009_entry_title_key.sql`, `0011_merge_hidden_duplicates.sql` |
 | `meme_votes` | (`week` `YYYY-Www`, `subject`) → entry; one vote a week | `0001_initial.sql` |
 | `meme_templates` | id, name, `image_url` (openvibe.media, a local data-free placeholder or a Wikimedia Commons file), `box_count`, source, license, credit, source page, attribution; three placeholders seeded | `0001_initial.sql`, `0002_judge_and_encyclopedia.sql` |
@@ -374,7 +374,7 @@ The tests boot the app with a mock Network, an OpenVibe.AI stand-in, a Chat/Live
 temporary database: the migration, the importer's candidate and its canonical redirect, the deny list, L24 text
 (no looks filter), the one-vote-a-week rule, the caption limits, staff publish/patch/hide, the Search document (validated against
 `search.index-document@1`), the citation 404 → gone → hidden path, sign-in, the pages and cache headers, and the
-account export/deletion over votes, captions and reports. The judge, the publish rule, the encyclopedia's
+account export/deletion over votes, captions, reports and revisions. The judge, the publish rule, the encyclopedia's
 attribution and the templates' licences have their own files: `test/judge.test.js`, `test/encyclopedia.test.js`
 and `test/templates.test.js`.
 
