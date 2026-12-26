@@ -343,6 +343,15 @@ until a staff member approves them. GIF and MP4 exports are short loops of the r
 are local data-free SVG placeholders (or a licensed Commons / member `openvibe.media` object). `robots.txt`, `sitemap.xml`, `llms.txt` and `llms-full.txt` list
 the public pages and every public entry.
 
+**Views.** Every card of a public entry (home, `/browse`, `/week`, related memes) carries
+`data-ov-view="meme:entry:<id>"`, the same owner, type and id as its Search document, and an empty
+`data-ov-view-count` place in its meta line; `/m/:slug` carries the place in its kicker and `public/js/meme.js` calls
+`OpenVibeViews.open(ref)` once per page (also after a boosted move onto it). That reading clock ends only on
+pagehide, so once it runs `meme.js` stops boost.js: the move off the page is a normal page load and the page's
+reading time ends when it is left, never counting on while another page is shown. `openvibe-shared/ov-views.js` counts the
+impressions and fills in the eye and the number from OpenVibe.Media; a number it cannot read stays empty, never 0. An
+unlisted or hidden entry has no ref and shows no number, also for staff.
+
 ## The first proof
 
 `scripts/seed-proof.js` reads the live public APIs and creates **one hidden entry**:

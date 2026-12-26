@@ -201,6 +201,44 @@
             });
         });
     }
-    function run() { maker(); shareTools(); }
+    /** An entry page that is opened counts once (openvibe-shared ov-views.js, loaded before this file): the page
+     *  carries its ref only when the entry is public. A boosted move onto a meme's page counts that page once.
+     *  OpenVibeViews.open() keeps the page's reading clock (5 s, 60 s, the final time) until pagehide and has no way to
+     *  end it sooner, so a boosted swap off the page would leave that clock counting while the next page is shown. Once
+     *  a page's clock runs, boost.js is stopped (its controller.stop()): the move off the page is a normal page load,
+     *  whose pagehide ends the clock with the time actually spent on that page. */
+    var reading = null;     // path and query of the page whose reading clock runs
+    var boostHeld = false;
+    function shownPath() {
+        try { return window.location.pathname + window.location.search; } catch (_) { return ''; }
+    }
+    function holdBoost() {
+        if (reading === null || boostHeld) return;
+        var boost = window.OVBoost && window.OVBoost.controller;
+        if (!boost || typeof boost.stop !== 'function') return;
+        boost.stop();
+        boostHeld = true;
+        // boost.js pushed history entries for the pages it swapped in; with it stopped, Back or Forward would change
+        // the address and leave this page shown. A step to another page loads it; a step within this page (#part) stays.
+        window.addEventListener('popstate', function () {
+            if (shownPath() !== reading) window.location.reload();
+        });
+    }
+    function opened() {
+        var page = document.querySelector('[data-mm-open]');
+        var views = window.OpenVibeViews;
+        if (!page || page.dataset.mmOpened || !views || typeof views.open !== 'function') return;
+        var m = /^([a-z][a-z0-9-]*):([a-z][a-z0-9_]*):(.+)$/.exec(page.getAttribute('data-mm-open') || '');
+        if (!m) return;
+        page.dataset.mmOpened = '1';
+        views.open({ service: m[1], kind: m[2], id: m[3] });
+        reading = shownPath();
+        holdBoost();
+    }
+    function run() { maker(); shareTools(); opened(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+    document.addEventListener('ov:boost:load', opened);
+    // boost.js loads after this file and starts by DOMContentLoaded: hold it then for a page opened at load.
+    document.addEventListener('DOMContentLoaded', holdBoost);
+    window.addEventListener('load', holdBoost);
 })();
