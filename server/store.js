@@ -130,7 +130,7 @@ function wireExample(row) {
 
 function wireRelated(row) {
     if (!row) return null;
-    return { id: row.id, slug: row.slug, title: row.title, status: row.status, summary: row.summary == null ? null : row.summary };
+    return { id: row.id, slug: row.slug, title: row.title, status: row.status, summary: row.summary == null ? null : row.summary, visibility: row.visibility };
 }
 
 function wireRevision(row) {
@@ -554,7 +554,7 @@ function createStore(s, { search, eventOutbox = null }) {
     }
     async function relatedOf(entryId, t) {
         const rows = await q(t).many(
-            `SELECT e.id, e.slug, e.title, e.status, e.summary FROM meme_entry_related r
+            `SELECT e.id, e.slug, e.title, e.status, e.summary, e.visibility FROM meme_entry_related r
              JOIN meme_entries e ON e.id = r.related_id
              WHERE r.entry_id = $1 AND e.visibility = 'public' ORDER BY e.title ASC, e.slug ASC`,
             [entryId],

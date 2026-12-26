@@ -40,6 +40,15 @@ const statusBadge = (s) => `<span class="mm-status mm-status-${esc(s)}">${esc(ST
 const shareButton = (e, share) => kit.share({ title: e.title, url: share.url, text: e.summary || '', image: share.image || null });
 const kindLabel = (k) => esc(KIND_LABEL[k] || k);
 
+/** Views (openvibe-shared ov-views.js, the owner 12-25: "add the views feature to everything else"): one ref per entry,
+ *  `meme:entry:<id>`, the same owner, type and id as its Search document, so a card on another site counts the same
+ *  item. Only a public entry has one: an unlisted or hidden entry is not counted and shows no number. */
+const viewRef = (e) => (e && e.visibility === 'public' && e.id ? `meme:entry:${e.id}` : '');
+/** The card's attribute: its impression counts once it is a second on screen. */
+const viewCard = (e) => (viewRef(e) ? ` data-ov-view="${esc(viewRef(e))}"` : '');
+/** The place in a meta line that fills itself with the eye and the number; empty (and unseen) while it is not known. */
+const viewCount = (e, own = false) => (viewRef(e) ? `<span class="mm-views" data-ov-view-count${own ? `="${esc(viewRef(e))}"` : ''}></span>` : '');
+
 function clock(seconds) {
     const n = Number(seconds);
     if (!Number.isFinite(n) || n < 0) return null;
@@ -78,11 +87,11 @@ function startDateNote(e, citations) {
 }
 
 function card(e) {
-    return `<li class="mm-entry-card" data-entry="${esc(e.slug)}">
+    return `<li class="mm-entry-card" data-entry="${esc(e.slug)}"${viewCard(e)}>
 <a class="mm-entry-link" href="/m/${esc(e.slug)}">
 <span class="mm-entry-title">${esc(e.title)}</span>
 <span class="mm-entry-meta">${kindLabel(e.kind)} · ${statusBadge(e.status)}${e.votes != null ? ` · <strong class="mm-votes">${Number(e.votes)}</strong> ${Number(e.votes) === 1 ? 'vote' : 'votes'}` : ''}</span>
-<span class="mm-entry-when">last use <time datetime="${esc(e.last_seen_at)}">${esc(String(e.last_seen_at || '').slice(0, 10))}</time></span>
+<span class="mm-entry-when">last use <time datetime="${esc(e.last_seen_at)}">${esc(String(e.last_seen_at || '').slice(0, 10))}</time>${viewCount(e)}</span>
 </a></li>`;
 }
 
@@ -188,10 +197,10 @@ function entry({ e, citations = [], signedIn = false, staff = false, reported = 
     const others = uses.filter((c) => c.role !== 'example');
     const liveUses = citations.filter((c) => c.source_service === 'live');
     const mediaExamples = Array.isArray(e.examples) ? e.examples.filter((x) => x && x.media_id) : [];
-    return `<div class="mm-wrap" id="mm-entry" data-entry="${esc(e.slug)}">
+    return `<div class="mm-wrap" id="mm-entry" data-entry="${esc(e.slug)}"${viewRef(e) ? ` data-mm-open="${esc(viewRef(e))}"` : ''}>
 <article class="mm-entry">
 <header class="mm-entry-h">
-<div class="mm-kicker-row"><p class="mm-kicker">${kindLabel(e.kind)} · ${statusBadge(e.status)}${staff ? ' · <span class="mm-staff">staff view</span>' : ''}</p>${share && share.url ? shareButton(e, share) : ''}</div>
+<div class="mm-kicker-row"><p class="mm-kicker">${kindLabel(e.kind)} · ${statusBadge(e.status)}${staff ? ' · <span class="mm-staff">staff view</span>' : ''}${viewCount(e, true)}</p>${share && share.url ? shareButton(e, share) : ''}</div>
 <h1>${esc(e.title)}</h1>
 ${e.summary && !sameTitle(e.summary, e.title) ? `<p class="mm-summary">${esc(e.summary)}</p>` : ''}
 <dl class="mm-facts">
@@ -217,7 +226,7 @@ ${examples.length ? `<section class="mm-examples" id="mm-examples" aria-labelled
 ${mediaExamples.length ? `<section class="mm-example-gallery" aria-labelledby="mm-gallery-h"><h2 id="mm-gallery-h">Remixes from the community</h2><div class="mm-gallery">${mediaExamples.map((x) => `<figure><a href="https://openvibe.media/o/${encodeURIComponent(x.media_id)}"><img src="https://openvibe.media/o/${encodeURIComponent(x.media_id)}" loading="lazy" alt="${esc(x.caption || e.title)}"></a>${x.caption ? `<figcaption>${esc(x.caption)}</figcaption>` : ''}${x.source_url ? `<p><a rel="nofollow noopener" href="${esc(x.source_url)}">Source</a></p>` : ''}</figure>`).join('')}</div></section>` : ''}
 ${e.spread && e.spread.length ? `<section class="mm-spread" aria-labelledby="mm-spread-h"><h2 id="mm-spread-h">How it spread</h2><ol class="mm-timeline">${e.spread.map((x) => `<li class="mm-timeline-item"><time class="mm-timeline-when" datetime="${esc(x.observed_at)}">${esc(knownDate(x.observed_at))}</time><div><b>${esc(x.place)}</b>${x.note ? `<p>${esc(x.note)}</p>` : ''}${x.url ? ` <a rel="nofollow noopener" href="${esc(x.url)}">Source</a>` : ''}</div></li>`).join('')}</ol></section>` : ''}
 ${e.variations && e.variations.length ? `<section class="mm-variations" aria-labelledby="mm-variations-h"><h2 id="mm-variations-h">Variations</h2><ol class="mm-entries">${e.variations.map((x) => `<li class="mm-entry-card"><div class="mm-entry-link"><span class="mm-entry-title">${esc(x.name)}</span>${x.description ? `<span class="mm-entry-summary">${esc(x.description)}</span>` : ''}${x.source_url ? `<a href="${esc(x.source_url)}" rel="nofollow noopener">See source</a>` : ''}</div></li>`).join('')}</ol></section>` : ''}
-${e.related && e.related.length ? `<nav class="mm-related" aria-labelledby="mm-related-h"><h2 id="mm-related-h">Related memes</h2><ul class="mm-entries">${e.related.map((x) => `<li class="mm-entry-card"><a class="mm-entry-link" href="/m/${esc(x.slug)}"><span class="mm-entry-title">${esc(x.title)}</span>${x.summary ? `<span class="mm-entry-summary">${esc(x.summary)}</span>` : ''}</a></li>`).join('')}</ul></nav>` : ''}
+${e.related && e.related.length ? `<nav class="mm-related" aria-labelledby="mm-related-h"><h2 id="mm-related-h">Related memes</h2><ul class="mm-entries">${e.related.map((x) => `<li class="mm-entry-card"${viewCard(x)}><a class="mm-entry-link" href="/m/${esc(x.slug)}"><span class="mm-entry-title">${esc(x.title)}</span>${x.summary ? `<span class="mm-entry-summary">${esc(x.summary)}</span>` : ''}${viewRef(x) ? `<span class="mm-entry-meta">${statusBadge(x.status)}${viewCount(x)}</span>` : ''}</a></li>`).join('')}</ul></nav>` : ''}
 ${liveUses.length ? `<section class="mm-live-mentions" aria-labelledby="mm-live-h"><h2 id="mm-live-h">Seen on OpenVibe.Live</h2><p class="mm-muted">This meme was named in a stream transcript.</p>${liveUses.map((c) => citation(c)).join('')}</section>` : ''}
 <details class="mm-entry-faq"><summary>How was this page documented?</summary><p>The entry summarizes cited origins, dated appearances, and community supplied examples. To request a correction or removal, use the report form below.</p></details>
 
@@ -244,8 +253,8 @@ function week({ out, signedIn = false, voted = false, error = false } = {}) {
 ${voted ? '<p class="mm-note" role="status">Your vote is counted.</p>' : ''}
 ${error ? '<p class="mm-note is-bad" role="alert">That vote could not be counted. Try again from the ballot.</p>' : ''}
 ${signedIn ? '' : '<p class="mm-note">You can read the ballot without an account. <a href="/auth/login?next=%2Fweek">Sign in</a> to vote.</p>'}
-${candidates.length ? `<ol class="mm-candidates">${candidates.map((c) => `<li class="mm-candidate${c.mine ? ' is-mine' : ''}" data-entry="${esc(c.slug)}">
-<div class="mm-candidate-body"><a class="mm-candidate-title" href="/m/${esc(c.slug)}">${esc(c.title)}</a><span class="mm-candidate-meta">${kindLabel(c.kind)} · ${statusBadge(c.status)}</span></div>
+${candidates.length ? `<ol class="mm-candidates">${candidates.map((c) => `<li class="mm-candidate${c.mine ? ' is-mine' : ''}" data-entry="${esc(c.slug)}"${viewCard(c)}>
+<div class="mm-candidate-body"><a class="mm-candidate-title" href="/m/${esc(c.slug)}">${esc(c.title)}</a><span class="mm-candidate-meta">${kindLabel(c.kind)} · ${statusBadge(c.status)}${viewCount(c)}</span></div>
 <div class="mm-candidate-vote"><strong class="mm-vote-count">${Number(c.votes) || 0}</strong><span>${Number(c.votes) === 1 ? 'vote' : 'votes'}</span>
 ${signedIn ? `<form method="post" action="/week/vote" class="mm-inline"><input type="hidden" name="entry_id" value="${esc(c.id)}"><button class="mm-btn mm-btn-small${c.mine ? ' is-mine' : ''}" type="submit">${c.mine ? 'Your vote' : 'Vote'}</button></form>` : ''}
 </div></li>`).join('')}</ol>` : empty('No candidate has a use this week yet.')}
@@ -268,7 +277,7 @@ function browse({ entries = [], filters = {}, error = null } = {}) {
 <label class="mm-field"><span>Order</span><select name="sort"><option value="newest"${sort === 'newest' ? ' selected' : ''}>Newest</option><option value="top"${sort === 'top' ? ' selected' : ''}>Most used</option></select></label><button class="mm-btn" type="submit">Find memes</button></form>
 ${error ? '<p class="mm-note is-bad" role="alert">Choose a supported filter and try again.</p>' : ''}
 <section class="mm-section" aria-live="polite"><div class="mm-head-row"><h2>${q ? `Results for “${esc(q)}”` : scope === 'internet' ? 'Internet memes' : 'The library'}</h2><span class="mm-count">${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}</span></div>
-${entries.length ? `<ol class="mm-entries">${entries.map((e) => `<li class="mm-entry-card"><a class="mm-entry-link" href="/m/${esc(e.slug)}"><span class="mm-entry-title">${esc(e.title)}</span><span class="mm-entry-summary">${esc(e.summary || e.meaning || 'Explore the origin, spread, and examples.')}</span><span class="mm-entry-meta">${kindLabel(e.kind)} · ${statusBadge(e.status)}</span></a></li>`).join('')}</ol>` : empty(q ? 'No matching memes yet. Try a shorter name or browse the full library.' : 'No public entries match these filters yet.', '/make', 'Make a meme')}
+${entries.length ? `<ol class="mm-entries">${entries.map((e) => `<li class="mm-entry-card"${viewCard(e)}><a class="mm-entry-link" href="/m/${esc(e.slug)}"><span class="mm-entry-title">${esc(e.title)}</span><span class="mm-entry-summary">${esc(e.summary || e.meaning || 'Explore the origin, spread, and examples.')}</span><span class="mm-entry-meta">${kindLabel(e.kind)} · ${statusBadge(e.status)}${viewCount(e)}</span></a></li>`).join('')}</ol>` : empty(q ? 'No matching memes yet. Try a shorter name or browse the full library.' : 'No public entries match these filters yet.', '/make', 'Make a meme')}
 </section><p class="mm-fine">Entries cite their sources. Images appear only when their licence permits reuse or a member supplied them.</p>
 </div>`;
 }

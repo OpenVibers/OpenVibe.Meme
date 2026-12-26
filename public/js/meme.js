@@ -201,6 +201,18 @@
             });
         });
     }
-    function run() { maker(); shareTools(); }
+    /** An entry page that is opened counts once (openvibe-shared ov-views.js, loaded before this file): the page
+     *  carries its ref only when the entry is public. A boosted move swaps in a new page, which counts once itself. */
+    function opened() {
+        var page = document.querySelector('[data-mm-open]');
+        var views = window.OpenVibeViews;
+        if (!page || page.dataset.mmOpened || !views || typeof views.open !== 'function') return;
+        var m = /^([a-z][a-z0-9-]*):([a-z][a-z0-9_]*):(.+)$/.exec(page.getAttribute('data-mm-open') || '');
+        if (!m) return;
+        page.dataset.mmOpened = '1';
+        views.open({ service: m[1], kind: m[2], id: m[3] });
+    }
+    function run() { maker(); shareTools(); opened(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+    document.addEventListener('ov:boost:load', opened);
 })();

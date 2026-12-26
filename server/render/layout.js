@@ -94,6 +94,7 @@ ${seo.feedLinkTags({ rss: '/feed.xml', atom: '/feed.atom', json: '/feed.json', t
 ${o.upload ? `<link rel="stylesheet" href="${ovServe.url('ov-upload.css')}">` : ''}
 <script src="${ovServe.url('motion.js')}" defer></script>
 ${o.upload ? `<script src="${ovServe.url('ov-upload.js')}" defer></script>` : ''}
+<script src="${ovServe.url('ov-views.js')}" defer></script>
 <script src="${asset('js/meme.js')}" defer></script>
 ${render(scripts)}
 <meta name="ov-boost" content="meme@${require('./html').esc(RELEASE)}">
