@@ -101,7 +101,7 @@ function counted(card, e) {
                 getElementById: () => null,
                 addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
             };
-            const window = { OpenVibeViews: { open: (ref) => opened.push({ ...ref }) } };
+            const window = { OpenVibeViews: { open: (ref) => opened.push({ ...ref }) }, addEventListener: () => {} };
             vm.runInNewContext(src, { window, document, navigator: {}, URL, setTimeout, console });
             const boost = () => (listeners['ov:boost:load'] || []).forEach((fn) => fn());
             assert.deepStrictEqual(opened, [{ service: 'meme', kind: 'entry', id: doge.id }]);
@@ -113,6 +113,100 @@ function counted(card, e) {
             current = null;
             boost();
             assert.strictEqual(opened.length, 2, 'a page without a ref is opened');
+        });
+
+        await check('boost-swap-ends-prior-reading-time: leaving a meme for another ends its reading clock (review on 5940ff19)', async () => {
+            // The pinned openvibe-shared ov-views.js and public/js/meme.js run together in one tab on a test clock; the
+            // boost stand-in keeps boost.js's contract: controller.stop() turns every later move into a normal load.
+            const viewsSrc = fs.readFileSync(require.resolve('openvibe-shared/ov-views'), 'utf8');
+            const memeSrc = fs.readFileSync(path.join(__dirname, '..', 'public/js/meme.js'), 'utf8');
+            const sent = [];
+            const clock = { now: 50000 };
+            function tab(at, ref) {
+                const timers = new Map();
+                let serial = 0;
+                let current = ref ? { dataset: {}, getAttribute: (n) => (n === 'data-mm-open' ? ref : null) } : null;
+                const location = { pathname: at, search: '', reloads: 0, reload() { this.reloads++; } };
+                const document = Object.assign(new EventTarget(), {
+                    hidden: false, readyState: 'interactive',
+                    querySelector: (sel) => (sel === '[data-mm-open]' ? current : null),
+                    querySelectorAll: () => [],
+                    getElementById: () => null,
+                });
+                const boost = { stopped: false, stop() { this.stopped = true; } };
+                const window = Object.assign(new EventTarget(), {
+                    document, location, navigator: {},
+                    fetch(url, opts) { sent.push(...JSON.parse(opts.body).events); return new Promise(() => {}); },
+                });
+                const context = {
+                    window, document, navigator: {}, URL, console, Date: { now: () => clock.now },
+                    setTimeout(fn, ms) { timers.set(++serial, { fn, at: clock.now + (ms || 0) }); return serial; },
+                    clearTimeout(id) { timers.delete(id); },
+                };
+                vm.createContext(context);
+                vm.runInContext(viewsSrc, context);
+                vm.runInContext(memeSrc, context);
+                window.OVBoost = { controller: boost };      // boost.js runs after meme.js
+                document.dispatchEvent(new Event('DOMContentLoaded'));
+                const me = {
+                    window, location, boost, gone: false,
+                    /** Follow a link to `to`: swapped in place while boost runs, else a normal load of a new tab. */
+                    follow(to, nextRef) {
+                        if (!boost.stopped) {
+                            location.pathname = to;
+                            current = nextRef ? { dataset: {}, getAttribute: (n) => (n === 'data-mm-open' ? nextRef : null) } : null;
+                            document.dispatchEvent(new Event('ov:boost:load'));
+                            return me;
+                        }
+                        window.dispatchEvent(Object.assign(new Event('pagehide'), { persisted: false }));
+                        me.gone = true;
+                        return tab(to, nextRef);
+                    },
+                    tick(ms) {
+                        const until = clock.now + ms;
+                        for (;;) {
+                            const next = me.gone ? null : [...timers].filter(([, x]) => x.at <= until).sort((a, b) => a[1].at - b[1].at)[0];
+                            if (!next) break;
+                            clock.now = next[1].at;
+                            timers.delete(next[0]);
+                            next[1].fn();
+                        }
+                        clock.now = until;
+                    },
+                };
+                return me;
+            }
+            const reading = (e) => sent.filter((x) => x.how === 'open' && x.ref.id === e.id).map((x) => x.seconds);
+
+            // Open A for 1 s, follow a boosted link to B and stay on B for 60 s.
+            let a = tab('/m/doge', refOf(doge));
+            a.tick(1000);
+            let b = a.follow('/m/cat-typing', refOf(cat));
+            b.tick(60000);
+            b.window.dispatchEvent(Object.assign(new Event('pagehide'), { persisted: false }));
+            assert.deepStrictEqual(reading(doge), [0, 1], "A's clock kept counting while B was shown");
+            assert.deepStrictEqual(reading(cat), [0, 5, 60, 60], "B's own reading is not counted");
+            assert.ok(a.boost.stopped && a.gone, 'the move off a page whose reading clock runs was not a normal load');
+
+            // Reached by a boosted move from a page with no clock (home), the meme's page holds boost from then on.
+            sent.length = 0;
+            const home = tab('/', null);
+            assert.ok(!home.boost.stopped, 'a page with no reading clock stops boost');
+            a = home.follow('/m/doge', refOf(doge));
+            assert.strictEqual(a, home, 'the move from home was not boosted');
+            a.tick(2000);
+            b = a.follow('/m/cat-typing', refOf(cat));
+            b.tick(60000);
+            assert.deepStrictEqual(reading(doge), [0, 2], "A's clock kept counting after a boosted swap from home");
+            assert.ok(home.boost.stopped, 'the swapped-in meme page left boost running');
+
+            // Back to a page boost had pushed loads it; a step within the same page (#part) does not.
+            home.location.hash = '#origin';
+            home.window.dispatchEvent(new Event('popstate'));
+            assert.strictEqual(home.location.reloads, 0, 'a step within the page reloads it');
+            home.location.pathname = '/';
+            home.window.dispatchEvent(new Event('popstate'));
+            assert.strictEqual(home.location.reloads, 1, 'Back to another page leaves the meme shown');
         });
     } finally {
         await t.close();
