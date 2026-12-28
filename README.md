@@ -398,7 +398,7 @@ forms zone for the POST routes). Not deployed by this change.
 AGPL-3.0-only. See [LICENSE](LICENSE).
 
 <!-- versions:start -->
-- openvibe-contracts: v0.514.0
+- openvibe-contracts: v0.515.0
 - openvibe-sdk: v0.261.0
 - openvibe-shared: v4.556.0
 - openvibe-publishing: v1.18.0
