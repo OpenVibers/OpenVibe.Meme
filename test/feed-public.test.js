@@ -15,7 +15,7 @@ const { boot, check, done } = require('./helpers/boot');
             slug, title, kind: 'joke', scope: 'internet', summary: 'A test entry.', status: 'classic', first_seen_at: first, last_seen_at: now, visibility,
             citations: [{ role: 'origin', source_service: 'chat', source_type: 'chat_message', source_id: '421337', chat_message_id: 1, quote_text: 'a repeated phrase here', url: `${t.upstreams.url}/`, observed_at: now }],
         });
-        await mk('feed-meme', 'Feed Meme', 'public', new Date(Date.now() - 3 * 86_400_000).toISOString());
+        const { entry } = await mk('feed-meme', 'Feed Meme', 'public', new Date(Date.now() - 3 * 86_400_000).toISOString());
         await mk('feed-unlisted', 'Unlisted Meme', 'unlisted', new Date(Date.now() - 2 * 86_400_000).toISOString());
 
         await check('feed/public: newest public internet meme listed anonymously; unlisted absent; ETag answers 304', async () => {
@@ -27,6 +27,7 @@ const { boot, check, done } = require('./helpers/boot');
             assert.strictEqual(body.items.length, 1, JSON.stringify(body.items.map((i) => i.id)));
             const [item] = body.items;
             assert.strictEqual(item.id, 'feed-meme');
+            assert.strictEqual(item.view_ref, `meme:entry:${entry.id}`, 'the public feed names the same immutable entry as its page');
             assert.strictEqual(item.type, 'meme');
             assert.strictEqual(item.kind, 'meme');
             assert.strictEqual(item.title, 'Feed Meme');
