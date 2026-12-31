@@ -229,6 +229,7 @@ async function createApp(opts = {}) {
                 const page = await entries.list({ scope: 'internet', sort: 'newest', limit });
                 return page.entries.map((e) => ({
                     id: e.slug, type: 'meme', kind: 'meme',
+                    view_ref: e.visibility === 'public' && e.id ? `meme:entry:${e.id}` : undefined,
                     title: e.title, text: e.summary || undefined,
                     url: `https://openvibe.meme/m/${e.slug}`, picture: e.image_url || undefined, at: e.first_seen_at,
                 }));
