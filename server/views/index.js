@@ -42,12 +42,12 @@ const kindLabel = (k) => esc(KIND_LABEL[k] || k);
 
 /** Views (openvibe-shared ov-views.js, the owner 12-25: "add the views feature to everything else"): one ref per entry,
  *  `meme:entry:<id>`, the same owner, type and id as its Search document, so a card on another site counts the same
- *  item. Only a public entry has one: an unlisted or hidden entry is not counted and shows no number. */
-const viewRef = (e) => (e && e.visibility === 'public' && e.id ? `meme:entry:${e.id}` : '');
+ *  item. Saved captions use their own caption kind. Only public items have a ref and count place. */
+const viewRef = (e, kind = 'entry') => (e && e.visibility === 'public' && e.id ? `meme:${kind}:${e.id}` : '');
 /** The card's attribute: its impression counts once it is a second on screen. */
 const viewCard = (e) => (viewRef(e) ? ` data-ov-view="${esc(viewRef(e))}"` : '');
 /** The place in a meta line that fills itself with the eye and the number; empty (and unseen) while it is not known. */
-const viewCount = (e, own = false) => (viewRef(e) ? `<span class="mm-views" data-ov-view-count${own ? `="${esc(viewRef(e))}"` : ''}></span>` : '');
+const viewCount = (e, own = false, kind = 'entry') => (viewRef(e, kind) ? `<span class="mm-views" data-ov-view-count${own ? `="${esc(viewRef(e, kind))}"` : ''}></span>` : '');
 
 function clock(seconds) {
     const n = Number(seconds);
@@ -358,8 +358,9 @@ function caption({ caption: c, template, mine = false, share = null } = {}) {
         return `<span class="mm-editor-box mm-font-${fontStyle}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%;font-size:${fontSize}px;color:${color};-webkit-text-stroke:${outlineWidth}px ${outline}">${esc(line)}</span>`;
     }).join('');
     const stickerHtml = (Array.isArray(editor.stickers) ? editor.stickers : []).filter((x) => x && ['✨', '😂', '🔥', '💀', '👀', '❤️', '🙌'].includes(x.emoji)).slice(0, 8).map((x) => `<span class="mm-editor-sticker" style="left:${Math.min(100, Math.max(0, Number(x.x) || 50))}%;top:${Math.min(100, Math.max(0, Number(x.y) || 50))}%">${x.emoji}</span>`).join('');
-    return `<div class="mm-wrap" id="mm-caption" data-caption="${esc(c.id)}">
-<header class="mm-page-h"><p class="mm-kicker">A saved caption</p><h1>${esc(template ? template.name : 'Caption')}</h1>
+    const ref = viewRef(c, 'caption');
+    return `<div class="mm-wrap" id="mm-caption" data-caption="${esc(c.id)}"${ref ? ` data-mm-open="${esc(ref)}"` : ''}>
+<header class="mm-page-h"><p class="mm-kicker">A saved caption${viewCount(c, true, 'caption')}</p><h1>${esc(template ? template.name : 'Caption')}</h1>
 <p class="mm-lede">${mine ? 'Yours. ' : ''}Text over the template image, saved as lines — never as a rendered picture.</p></header>
 <div class="mm-editor-stage mm-caption-card mm-caption-large">${template ? `<img src="${esc(template.image_url)}" alt="">` : ''}<div>${boxHtml}${stickerHtml}</div></div>
 <dl class="mm-facts"><div><dt>Saved</dt><dd>${time(c.created_at)}</dd></div><div><dt>Visibility</dt><dd>${esc(c.visibility)}</dd></div><div><dt>Caption</dt><dd><code>${esc(c.id)}</code></dd></div></dl>
